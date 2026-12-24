@@ -49,6 +49,7 @@ public final class EmailTextCleaner {
     public static String clean(String text) {
         return text
                 .replace("\r\n", "\n")
+                .replace("\0", "")                               // PostgreSQL cannot store it
                 .replaceAll("[\\u200B\\uFEFF\\u00AD\\u034F]", "") // invisible characters
                 .replaceAll("[ \\t\\u00A0]+", " ")                // several spaces become one
                 .replaceAll(" ?\\n ?", "\n")                      // no spaces around line ends

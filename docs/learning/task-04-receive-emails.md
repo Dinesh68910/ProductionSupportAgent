@@ -232,6 +232,9 @@ More follow in Task 7, and the engineer's approval is the last one.
 
 # Step 4.3: Handle each email only once
 
+> **Changed in step 5.2:** the class `ProcessedEmails` described here was replaced by the `tickets` table.
+> The idea is the same; only the place where IDs are remembered changed.
+
 ## Goal
 
 An email that was handled is not handled again. Later this prevents two tickets and two replies for

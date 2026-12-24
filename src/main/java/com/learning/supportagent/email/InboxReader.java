@@ -25,8 +25,8 @@ public class InboxReader {
     }
 
     /**
-     * Reads the recent emails that were not handled yet; the receiver filters out the others. One unreadable email is logged and skipped, so it cannot block
-     * the others.
+     * Reads the recent emails that have no ticket yet; the receiver filters out the others. One
+     * unreadable email is logged and skipped, so it cannot block the others.
      *
      * @return the emails, possibly none
      * @throws MessagingException if the mailbox cannot be reached; the next check tries again
@@ -47,7 +47,7 @@ public class InboxReader {
     private IncomingEmail toEmail(MimeMessage message) throws MessagingException, IOException {
         String subject = message.getSubject();
         return new IncomingEmail(idOf(message), senderOf(message),
-                subject == null ? "" : subject, bodyOf(message));
+                subject == null ? "" : EmailTextCleaner.clean(subject), bodyOf(message));
     }
 
     /**

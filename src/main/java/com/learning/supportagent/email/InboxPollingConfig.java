@@ -1,5 +1,6 @@
 package com.learning.supportagent.email;
 
+import com.learning.supportagent.ticketing.TicketService;
 import jakarta.mail.Authenticator;
 import jakarta.mail.MessagingException;
 import jakarta.mail.PasswordAuthentication;
@@ -11,8 +12,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Properties;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,8 +27,6 @@ import org.springframework.messaging.support.GenericMessage;
 @ConditionalOnBooleanProperty("inbox.enabled")
 public class InboxPollingConfig {
 
-    private static final Logger log = LoggerFactory.getLogger(InboxPollingConfig.class);
-
     /**
      * Creates Spring Integration's IMAP client.
      *
@@ -37,7 +34,7 @@ public class InboxPollingConfig {
      * before our code has processed it, so a crash at that moment would lose the email.
      */
     @Bean
-    ImapMailReceiver mailReceiver(InboxProperties inbox, ProcessedEmails processedEmails) {
+    ImapMailReceiver mailReceiver(InboxProperties inbox, TicketService tickets) {
         // The login is passed separately, so that the password is never part of a URL.
         ImapMailReceiver receiver = new ImapMailReceiver("%s://%s:%d/%s"
                 .formatted(inbox.protocol(), inbox.host(), inbox.port(), inbox.folder()));
@@ -52,7 +49,7 @@ public class InboxPollingConfig {
                 Date.from(Instant.now().minus(inbox.lookbackDays(), ChronoUnit.DAYS))));
         // Checked before the content is downloaded, so old emails cost almost nothing.
         receiver.setSelectorExpression(
-                new FunctionExpression<MimeMessage>(message -> isNew(message, processedEmails)));
+                new FunctionExpression<MimeMessage>(message -> isNew(message, tickets)));
         // Use the full downloaded copy. Otherwise text + HTML emails fail with FolderClosedException,
         // because their parts would be fetched after the folder is closed.
         receiver.setSimpleContent(true);
@@ -67,29 +64,28 @@ public class InboxPollingConfig {
     }
 
     /**
-     * The flow: wait 30 seconds, read the new emails, split the list into single emails, then print
-     * each one and remember it as handled.
+     * The flow: wait 30 seconds, read the new emails, split the list into single emails, then give
+     * each one to {@link EmailHandler}, which saves a ticket.
      * If a check fails, Spring logs the error and the next check still runs.
      */
     @Bean
     IntegrationFlow inboxFlow(InboxReader inboxReader, InboxProperties inbox,
-                              ProcessedEmails processedEmails) {
+                              EmailHandler emailHandler) {
         return IntegrationFlow
                 .from(emailSource(inboxReader),
                         source -> source.poller(Pollers.fixedDelay(inbox.pollInterval())))
                 .split()
                 .handle(IncomingEmail.class, (email, headers) -> {
-                    print(email);
-                    processedEmails.markProcessed(email.messageId()); // last, after the work
-                    return null; // the flow ends here for now; Task 5 saves a ticket
+                    emailHandler.handle(email);
+                    return null; // the flow ends here
                 })
                 .get();
     }
 
-    /** Decides whether to download an email. If its ID cannot be read, it counts as new. */
-    private boolean isNew(MimeMessage message, ProcessedEmails processedEmails) {
+    /** An email is new if it has no ticket. If its ID cannot be read, it also counts as new. */
+    private boolean isNew(MimeMessage message, TicketService tickets) {
         try {
-            return processedEmails.isNew(InboxReader.idOf(message));
+            return !tickets.hasTicketFor(InboxReader.idOf(message));
         } catch (MessagingException e) {
             return true;
         }
@@ -105,17 +101,6 @@ public class InboxPollingConfig {
                 throw new IllegalStateException("Cannot read the inbox: " + e.getMessage(), e);
             }
         };
-    }
-
-    /** Writes one email to the console. */
-    private void print(IncomingEmail email) {
-        log.info("""
-                Email received
-                  From      : {}
-                  Subject   : {}
-                  Message ID: {}
-                  Body      : {}""",
-                email.sender(), email.subject(), email.messageId(), email.body());
     }
 
     /** 10-second limits, so that a bad network cannot block the checks. */

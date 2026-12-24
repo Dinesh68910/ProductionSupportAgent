@@ -3,8 +3,8 @@
 | Step | Status |
 |---|---|
 | 5.1 Create the `tickets` table, entity and repository | Done |
-| 5.2 Save each new email as a ticket | Next |
-| 5.3 Reply to the sender | |
+| 5.2 Save each new email as a ticket | Done |
+| 5.3 Reply to the sender | Next |
 | 5.4 Add follow-up emails to the ticket | |
 
 ---
@@ -14,7 +14,7 @@
 ## Goal
 
 Create the place where tickets are stored, and the Java classes that save and read them.
-Emails are not saved yet. Step 5.2 connects them.
+Step 5.2 connects the emails to it.
 
 ## Run it
 
@@ -78,11 +78,11 @@ Saving a ticket (used from step 5.2)
 
 | Method | Purpose | Input | Output | Called by | What can fail |
 |---|---|---|---|---|---|
-| `Ticket(...)` | Creates a `NEW` ticket with the current time | Message ID, sender, subject, body | Unsaved ticket | Tests now, step 5.2 later | Nothing |
+| `Ticket(...)` | Creates a `NEW` ticket with the current time | Message ID, sender, subject, body | Unsaved ticket | `TicketService.create` | Nothing |
 | `Ticket()` | Empty object that JPA fills from a row | None | Empty ticket | JPA only | Nothing |
-| `getNumber` | The number people see | None | `TKT-1001` | Tests now, step 5.3 later | Not saved yet: `IllegalStateException` |
-| `save` (from Spring Data) | Inserts or updates a row | Ticket | Saved ticket with its id | Tests now, step 5.2 later | Second ticket for one email: `DataIntegrityViolationException` |
-| `existsByMessageId` | Does this email have a ticket? | Message ID | true / false | Tests now, step 5.2 later | Database unavailable |
+| `getNumber` | The number people see | None | `TKT-1001` | `EmailHandler`, tests | Not saved yet: `IllegalStateException` |
+| `save` (from Spring Data) | Inserts or updates a row | Ticket | Saved ticket with its id | `TicketService.create` | Second ticket for one email: `DataIntegrityViolationException` |
+| `existsByMessageId` | Does this email have a ticket? | Message ID | true / false | `TicketService.hasTicketFor` | Database unavailable |
 
 Tests in `TicketRepositoryTests`:
 
@@ -140,3 +140,117 @@ In step 4.3 the handled IDs were only in memory. Now the database can enforce th
 | `password authentication failed` | `DB_PASSWORD` is missing or wrong: run `set-database-password.ps1`, then reopen VS Code |
 | `database "support_agent" does not exist` | Run `scripts\01-create-database.sql` (see task-01-setup.md) |
 | `Connection refused` | Start the Windows service `postgresql-x64-16` |
+
+---
+
+# Step 5.2: Save each new email as a ticket
+
+## Goal
+
+One email becomes one ticket: `NEW`, with the next number. Also after a restart.
+
+## Run it
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Result with the real test inbox (3 emails), on a temporary database:
+
+```text
+First start:   TKT-1001 created: ...
+               TKT-1002 created: ...
+               TKT-1003 created: ...
+Second start:  no new tickets
+```
+
+**The first start turns every email of the last 3 days into a ticket**, including automatic ones such as
+Google's security alerts. That is expected: only the *reply* to automatic emails is forbidden (step 5.3).
+
+See your tickets:
+
+```powershell
+& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -U support_agent -d support_agent -c "SELECT id, status, sender, subject FROM tickets ORDER BY id"
+```
+
+## Flow
+
+```text
+Timer, every 30 seconds
+  --> InboxReader.readEmails()
+        for each email of the last 3 days:
+          InboxPollingConfig.isNew()
+            --> TicketService.hasTicketFor(messageId)     asks the database
+                  |-- true  --> skip, without downloading it
+                  |-- false --> download, clean the text
+  --> split()                                             one email at a time
+  --> EmailHandler.handle(email)
+        --> TicketService.hasTicketFor()                  two copies in one check?
+        --> TicketService.create()
+              --> new Ticket(...)                         status NEW
+              --> TicketRepository.save()                 the database gives the id
+        --> log "TKT-1001 created"
+        |-- error --> logged; the next check tries this email again
+```
+
+## Classes and methods
+
+| Class | Job |
+|---|---|
+| `EmailHandler` (new) | Decides what happens with one email. Replies and follow-ups come here next |
+| `TicketService` (new) | The ticket actions other packages may use |
+| `ProcessedEmails` (removed) | The in-memory list; the database does this job now |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `EmailHandler.handle` | Creates a ticket if there is none | `IncomingEmail` | None | `inboxFlow` | Nothing leaves it: errors are logged |
+| `TicketService.hasTicketFor` | Does this email have a ticket? | Message ID | true / false | `isNew`, `handle` | Database unavailable |
+| `TicketService.create` | Saves a `NEW` ticket | Message ID, sender, subject, body | Saved `Ticket` | `handle` | Database unavailable, duplicate email |
+
+Tests:
+
+| Test | Proves |
+|---|---|
+| `EmailToTicketTests.createsOneTicketPerEmail` | The whole path works, and many checks still give one ticket |
+| `EmailHandlerTests.ignoresEmailThatHasTicket` | A second copy gives no second ticket |
+| `EmailHandlerTests.doesNotPassErrorsOn` | One failing email does not stop the others |
+
+## Decisions worth knowing
+
+1. **`ticketing` knows nothing about emails.** `create` takes plain text values, so tickets could later
+   come from a web form too. The dependency goes one way: `email` --> `ticketing`.
+2. **Saving the ticket is also what marks the email as handled.** It is one action, so a crash cannot
+   leave an email marked as handled without a ticket.
+3. **If the database is down**, the check fails, is logged, and runs again 30 seconds later. No email is lost.
+   But an email older than `lookback-days` (3) is no longer looked at.
+4. **The body is no longer written to the console.** It may hold private information; it is in the table.
+5. **The invisible "zero" character is removed** from subject and body. PostgreSQL cannot store it, so one
+   such email would fail on every check.
+
+## AI topics covered
+
+No model is called yet.
+
+### 1. Durable state
+An agent works in several stages: ticket, reply, analysis, suggestion. Its progress must survive a crash
+or restart. The ticket row holds that progress; in Task 7 the analysis results are added to it.
+**In the code:** `TicketService.hasTicketFor`
+
+### 2. Isolating failures
+A model call can be slow or fail. One bad item must never stop the whole agent. The same pattern is used
+for AI errors in Task 7.
+**In the code:** the `catch` in `EmailHandler.handle`
+
+## Try it yourself
+
+1. Send an email to the test address. A line `TKT-... created` appears within about 30 seconds.
+2. Restart the app: no ticket is created twice.
+3. Stop the PostgreSQL service while the app runs, send an email, and start the service again.
+   The ticket is created on a later check.
+
+## Check yourself
+
+1. **Where does the app remember handled emails now?** In the `tickets` table, by `message_id`.
+2. **Why does `handle` catch errors?** So the other emails in the same check are still handled.
+3. **When is a failed email tried again?** On the next check, because it still has no ticket.
+4. **Why check `hasTicketFor` twice?** The first avoids a download; the second catches two copies in one check.

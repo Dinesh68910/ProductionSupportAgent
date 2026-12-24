@@ -1,9 +1,12 @@
 package com.learning.supportagent.email;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetupTest;
+import com.learning.supportagent.ticketing.TicketService;
 import jakarta.mail.Flags;
 import jakarta.mail.Message;
 import jakarta.mail.Part;
@@ -29,7 +32,8 @@ class InboxReaderTests {
     private static final String ADDRESS = "support@example.com";
 
     private final GreenMail server = new GreenMail(ServerSetupTest.SMTP_IMAP);
-    private final ProcessedEmails processedEmails = new ProcessedEmails();
+    /** A stand-in for the database: no email has a ticket, unless a test says so. */
+    private final TicketService tickets = mock(TicketService.class);
     private AnnotationConfigApplicationContext spring;
     private InboxReader reader;
 
@@ -44,7 +48,8 @@ class InboxReaderTests {
         // The receiver needs a small Spring context. The 30-second timer is not started here.
         spring = new AnnotationConfigApplicationContext();
         spring.register(IntegrationOnly.class);
-        spring.registerBean(ImapMailReceiver.class, () -> new InboxPollingConfig().mailReceiver(settings, processedEmails));
+        spring.registerBean(ImapMailReceiver.class,
+                () -> new InboxPollingConfig().mailReceiver(settings, tickets));
         spring.refresh();
         reader = new InboxReader(spring.getBean(ImapMailReceiver.class));
     }
@@ -110,7 +115,7 @@ class InboxReaderTests {
         assertThat(reader.readEmails().get(0).body()).isEqualTo("Log is attached");
     }
 
-    /** Only reading is not enough: without markProcessed, the email stays unread and comes back. */
+    /** Only reading is not enough: without a ticket, the email stays unread and comes back. */
     @Test
     void leavesEmailUnread() throws Exception {
         MimeMessage message = newMessage("Error 502");
@@ -124,13 +129,14 @@ class InboxReaderTests {
         assertThat(server.getReceivedMessages()[0].isSet(Flags.Flag.SEEN)).isFalse();
     }
 
-    /** A handled email is not read again, but a new one is. */
+    /** An email with a ticket is not read again, but a new one is. */
     @Test
-    void skipsProcessedEmail() throws Exception {
+    void skipsEmailWithTicket() throws Exception {
         MimeMessage first = newMessage("First");
         first.setText("one");
         Transport.send(first);
-        processedEmails.markProcessed(reader.readEmails().get(0).messageId());
+        String firstId = reader.readEmails().get(0).messageId();
+        when(tickets.hasTicketFor(firstId)).thenReturn(true);
 
         MimeMessage second = newMessage("Second");
         second.setText("two");
@@ -141,7 +147,7 @@ class InboxReaderTests {
 
     /** An email without a Message-ID header is also handled only once. */
     @Test
-    void skipsProcessedEmailWithoutMessageId() throws Exception {
+    void skipsEmailWithTicketButNoMessageId() throws Exception {
         MimeMessage message = new MimeMessage(server.getSmtp().createSession()) {
             @Override
             protected void updateMessageID() {
@@ -156,7 +162,7 @@ class InboxReaderTests {
         Transport.send(message);
 
         String id = reader.readEmails().get(0).messageId();
-        processedEmails.markProcessed(id);
+        when(tickets.hasTicketFor(id)).thenReturn(true);
 
         assertThat(id).startsWith("no-id:");
         assertThat(reader.readEmails()).isEmpty();
