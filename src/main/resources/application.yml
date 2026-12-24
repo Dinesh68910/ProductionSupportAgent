@@ -1,6 +1,14 @@
 spring:
   application:
     name: support-agent
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/support_agent}
+    username: ${DB_USERNAME:support_agent}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway creates the tables; Hibernate only checks that they match
+    open-in-view: false    # database work ends before a page is drawn
 
 server:
   # Accept connections from this laptop only, not from the network.
