@@ -4,7 +4,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /** Checks that the application can start. */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "inbox.enabled=false", // tests must not connect to the real mailbox
+        "MAIL_USERNAME=test@example.com",
+        "MAIL_PASSWORD=not-a-real-password"
+})
 class SupportAgentApplicationTests {
 
     /**

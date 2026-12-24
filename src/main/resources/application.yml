@@ -19,3 +19,13 @@ agent:
   search:
     max-results: 5         # how many similar tickets to return (top-K)
     min-score: 0.7         # starting guess; tuned with real results in Task 8
+
+# The test mailbox, read by InboxProperties.
+inbox:
+  enabled: true            # false = start without connecting to the mailbox
+  protocol: imaps          # IMAP with encryption
+  host: imap.gmail.com
+  port: 993
+  username: ${MAIL_USERNAME}
+  password: ${MAIL_PASSWORD}
+  folder: INBOX
