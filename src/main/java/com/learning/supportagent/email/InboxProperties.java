@@ -1,5 +1,6 @@
 package com.learning.supportagent.email;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -12,10 +13,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param username email address of the test account
  * @param password app password, from an environment variable
  * @param folder   mail folder to read
+ * @param pollInterval how often to check for emails
+ * @param lookbackDays how many days back to look
  */
 @ConfigurationProperties("inbox")
 public record InboxProperties(boolean enabled, String protocol, String host, int port,
-                              String username, String password, String folder) {
+                              String username, String password, String folder,
+                              Duration pollInterval, int lookbackDays) {
 
     /** Leaves the password out, because a record normally prints every field, also into logs. */
     @Override

@@ -7,6 +7,7 @@ import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import jakarta.mail.AuthenticationFailedException;
+import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,6 @@ class InboxConnectionCheckTests {
 
     private InboxProperties settings(String password) {
         return new InboxProperties(true, "imap", "localhost", server.getImap().getPort(),
-                ADDRESS, password, "INBOX");
+                ADDRESS, password, "INBOX", Duration.ofSeconds(30), 3);
     }
 }

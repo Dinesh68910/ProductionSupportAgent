@@ -29,3 +29,5 @@ inbox:
   username: ${MAIL_USERNAME}
   password: ${MAIL_PASSWORD}
   folder: INBOX
+  poll-interval: 30s       # how often to check for emails
+  lookback-days: 3         # only look at emails received in the last days
