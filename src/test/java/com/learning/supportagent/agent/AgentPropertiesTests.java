@@ -1,0 +1,47 @@
+package com.learning.supportagent.agent;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+/** Checks that {@link AgentProperties} is filled from application.yml and rejects bad values. */
+class AgentPropertiesTests {
+
+    /** A small Spring context that loads application.yml but starts no web server. */
+    private final ApplicationContextRunner context = new ApplicationContextRunner()
+            .withInitializer(new ConfigDataApplicationContextInitializer())
+            .withUserConfiguration(TestConfig.class);
+
+    /** The values in application.yml arrive in the Java object. */
+    @Test
+    void readsApplicationYml() {
+        context.run(ctx -> {
+            AgentProperties properties = ctx.getBean(AgentProperties.class);
+            assertThat(properties.ai().temperature()).isZero();
+            assertThat(properties.ai().embeddingModel()).isEqualTo("nomic-embed-text");
+            assertThat(properties.search().maxResults()).isEqualTo(5);
+        });
+    }
+
+    /** CHAT_MODEL changes the model without changing code. */
+    @Test
+    void chatModelCanBeReplaced() {
+        context.withPropertyValues("CHAT_MODEL=qwen3.5:4b").run(ctx ->
+                assertThat(ctx.getBean(AgentProperties.class).ai().chatModel()).isEqualTo("qwen3.5:4b"));
+    }
+
+    /** An impossible score is refused. */
+    @Test
+    void rejectsScoreAboveOne() {
+        assertThatThrownBy(() -> new AgentProperties.Search(5, 1.5))
+                .hasMessageContaining("agent.search.min-score");
+    }
+
+    @EnableConfigurationProperties(AgentProperties.class)
+    static class TestConfig {
+    }
+}

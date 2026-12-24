@@ -1,0 +1,11 @@
+# Build output
+target/
+
+# Editor files
+.idea/
+*.iml
+.vscode/
+
+# Secrets and private notes
+.env
+docs/notes.txt

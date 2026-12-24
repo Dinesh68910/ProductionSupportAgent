@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: support-agent
+
+server:
+  # Accept connections from this laptop only, not from the network.
+  address: localhost
+  port: 8080
+
+# Our own settings, read by AgentProperties.
+# ${NAME:default} means: use the environment variable NAME, or the default if it is not set.
+# Passwords never get a default here, so they can never be saved in this file.
+agent:
+  ai:
+    base-url: ${OLLAMA_URL:http://localhost:11434}
+    chat-model: ${CHAT_MODEL:qwen2.5:3b}
+    embedding-model: ${EMBEDDING_MODEL:nomic-embed-text}
+    temperature: 0.0       # 0 = steady answers, higher = more variety
+  search:
+    max-results: 5         # how many similar tickets to return (top-K)
+    min-score: 0.7         # starting guess; tuned with real results in Task 8
