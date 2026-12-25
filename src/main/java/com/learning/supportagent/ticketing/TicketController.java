@@ -1,0 +1,95 @@
+package com.learning.supportagent.ticketing;
+
+import com.learning.supportagent.ticketing.login.AppUserRepository;
+import java.util.List;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Shows the ticket pages. */
+@Controller
+public class TicketController {
+
+    private final TicketService service;
+
+    private final AppUserRepository users;
+
+    public TicketController(TicketService service, AppUserRepository users) {
+        this.service = service;
+        this.users = users;
+    }
+
+    /**
+     * Shows the ticket list. A number search looks at all tickets, whatever their status.
+     *
+     * @param status show only this status; all tickets if it is missing
+     * @param number search text such as {@code TKT-1001} or {@code 1001}; no search if it is blank
+     * @param page   page of the list; the first one is 0
+     */
+    @GetMapping("/tickets")
+    String list(@RequestParam(required = false) TicketStatus status,
+                @RequestParam(defaultValue = "") String number,
+                @RequestParam(defaultValue = "0") int page,
+                Model model) {
+        boolean searching = !number.isBlank();
+        Page<Ticket> tickets = searching
+                ? new PageImpl<>(service.findByNumber(number).map(List::of).orElse(List.of()))
+                : service.list(status, page);
+        model.addAttribute("tickets", tickets);
+        model.addAttribute("statuses", TicketStatus.values());
+        model.addAttribute("status", searching ? null : status);
+        model.addAttribute("number", number.strip());
+        return "tickets";
+    }
+
+    /** Shows one ticket with its emails and the form to work on it. */
+    @GetMapping("/tickets/{id}")
+    String details(@PathVariable long id, Model model) {
+        Ticket ticket = existing(id);
+        return detailsPage(ticket, TicketForm.of(ticket), null, model);
+    }
+
+    /**
+     * Saves the form. If that is not possible, the page comes back with the reason and with
+     * everything the admin typed.
+     */
+    @PostMapping("/tickets/{id}")
+    String save(@PathVariable long id, TicketForm form, Model model) {
+        existing(id);
+        String error;
+        try {
+            service.update(id, form);
+            return "redirect:/tickets/" + id + "?saved"; // F5 then does not send the form again
+        } catch (TicketChangeRefusedException e) {
+            error = e.getMessage();
+        } catch (OptimisticLockingFailureException e) {
+            error = "Not saved: somebody else changed this ticket. "
+                    + "Copy your text, then open the ticket again.";
+        }
+        return detailsPage(existing(id), form, error, model);
+    }
+
+    /** Finds the ticket, or answers "404 not found". */
+    private Ticket existing(long id) {
+        return service.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private String detailsPage(Ticket ticket, TicketForm form, String error, Model model) {
+        model.addAttribute("ticket", ticket);
+        model.addAttribute("messages", service.followUpsOf(ticket));
+        model.addAttribute("form", form);
+        model.addAttribute("error", error);
+        model.addAttribute("statuses", TicketStatus.values());
+        model.addAttribute("users", users.findAll(Sort.by("name")));
+        return "ticket";
+    }
+}

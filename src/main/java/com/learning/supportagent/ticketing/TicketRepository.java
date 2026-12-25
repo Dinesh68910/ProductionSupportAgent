@@ -3,6 +3,8 @@ package com.learning.supportagent.ticketing;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -29,4 +31,11 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     /** Counts the tickets of one person that were created after a moment. */
     long countBySenderIgnoreCaseAndCreatedAtAfter(String sender, Instant moment);
+
+    /**
+     * Returns one page of the tickets with this status.
+     *
+     * @param page which page, how many tickets on it, and in which order
+     */
+    Page<Ticket> findByStatus(TicketStatus status, Pageable page);
 }

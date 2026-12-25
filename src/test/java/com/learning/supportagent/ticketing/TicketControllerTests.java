@@ -1,0 +1,175 @@
+package com.learning.supportagent.ticketing;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.learning.supportagent.TestDatabase;
+import com.learning.supportagent.ticketing.login.AppUser;
+import com.learning.supportagent.ticketing.login.AppUserRepository;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Opens the ticket pages like a browser, with a temporary database. Each test's changes are undone. */
+@SpringBootTest(properties = {
+        "inbox.enabled=false",
+        "MAIL_USERNAME=test@example.com",
+        "MAIL_PASSWORD=not-a-real-password",
+        "DB_PASSWORD=not-a-real-password"
+})
+@AutoConfigureMockMvc
+@Import(TestDatabase.class)
+@Transactional
+class TicketControllerTests {
+
+    @Autowired
+    private MockMvc browser;
+
+    @Autowired
+    private TicketService service;
+
+    @Autowired
+    private AppUserRepository users;
+
+    private Ticket newTicket;
+
+    /** One new ticket and one resolved ticket. */
+    @BeforeEach
+    void createTickets() {
+        newTicket = service.create("<1@example.com>", "asha@example.com", "Payment page down", "x");
+        Ticket resolved = service.create("<2@example.com>", "ravi@example.com", "Login fails", "x");
+        service.update(resolved.getId(),
+                new TicketForm(0, TicketStatus.RESOLVED, null, "Reset the password"));
+    }
+
+    @Test
+    void showsAllTickets() throws Exception {
+        open("/tickets").andExpect(status().isOk())
+                .andExpect(content().string(containsString(newTicket.getNumber())))
+                .andExpect(content().string(containsString("Payment page down")))
+                .andExpect(content().string(containsString("Login fails")));
+    }
+
+    @Test
+    void filtersByStatus() throws Exception {
+        open("/tickets?status=RESOLVED")
+                .andExpect(content().string(containsString("Login fails")))
+                .andExpect(content().string(not(containsString("Payment page down"))));
+        open("/tickets?status=IN_PROGRESS")
+                .andExpect(content().string(containsString("There are no tickets here.")));
+    }
+
+    @Test
+    void searchesByNumber() throws Exception {
+        open("/tickets?number=" + newTicket.getNumber())
+                .andExpect(content().string(containsString("Payment page down")))
+                .andExpect(content().string(not(containsString("Login fails"))));
+        open("/tickets?number=1")
+                .andExpect(content().string(containsString("No ticket has the number 1.")));
+    }
+
+    /** With 21 new tickets the links to other pages appear, and they keep the filter. */
+    @Test
+    void linksToOtherPages() throws Exception {
+        for (int i = 3; i <= 22; i++) {
+            service.create("<" + i + "@example.com>", "asha@example.com", "Report", "x");
+        }
+
+        open("/tickets?status=NEW")
+                .andExpect(content().string(containsString("Page 1 of 2")))
+                .andExpect(content().string(containsString("/tickets?status=NEW&amp;page=1")));
+        open("/tickets?status=NEW&page=1")
+                .andExpect(content().string(containsString("Payment page down")));
+    }
+
+    /** A script in an email or in the search box is shown as text and never runs. */
+    @Test
+    void showsHtmlAsPlainText() throws Exception {
+        service.create("<3@example.com>", "eve@example.com", "<script>alert(1)</script>", "x");
+
+        open("/tickets").andExpect(content().string(containsString("&lt;script&gt;alert(1)")))
+                .andExpect(content().string(not(containsString("<script>"))));
+        open("/tickets?number=<script>").andExpect(content().string(not(containsString("<script>"))));
+    }
+
+    /** A status that does not exist is a wrong request, not a crash of the app. */
+    @Test
+    void refusesUnknownStatus() throws Exception {
+        open("/tickets?status=CLOSED").andExpect(status().isBadRequest());
+    }
+
+    /** The "Done when" of Task 6: Dinesh assigns a ticket to Roja, and Roja resolves it. */
+    @Test
+    void dineshAssignsAndRojaResolves() throws Exception {
+        String rojaId = users.save(new AppUser("roja.test@example.com", "Roja Test", "hash")).getId().toString();
+        String page = "/tickets/" + newTicket.getId();
+
+        save("dinesh@example.com", "0", "IN_PROGRESS", rojaId, "").andExpect(redirectedUrl(page + "?saved"));
+        open("/tickets?status=IN_PROGRESS").andExpect(content().string(containsString("Roja Test")));
+
+        save("roja.test@example.com", "1", "RESOLVED", rojaId, "Restarted the payment server")
+                .andExpect(redirectedUrl(page + "?saved"));
+        open("/tickets?status=RESOLVED").andExpect(content().string(containsString("Payment page down")));
+        open(page).andExpect(content().string(containsString("Restarted the payment server")));
+    }
+
+    @Test
+    void showsEmailAndFollowUps() throws Exception {
+        service.addFollowUp("<3@example.com>", "asha@example.com", "Re: Payment page down",
+                "<b>Still</b> down", List.of("<1@example.com>"));
+
+        open("/tickets/" + newTicket.getId()).andExpect(status().isOk())
+                .andExpect(content().string(containsString("&lt;b&gt;Still&lt;/b&gt; down")));
+    }
+
+    /** The reason is shown, and what the admin chose is not lost. */
+    @Test
+    void explainsMissingSolution() throws Exception {
+        save("dinesh@example.com", "0", "RESOLVED", "", " ").andExpect(status().isOk())
+                .andExpect(content().string(containsString("Write the solution before")))
+                .andExpect(content().string(containsString("value=\"RESOLVED\" selected")));
+    }
+
+    /** Somebody else saved first: nothing is overwritten, and the typed text comes back. */
+    @Test
+    void keepsTypedTextWhenSomebodyElseWasFaster() throws Exception {
+        save("dinesh@example.com", "0", "IN_PROGRESS", "", "First text");
+
+        save("roja@example.com", "0", "IN_PROGRESS", "", "Second text")
+                .andExpect(content().string(containsString("somebody else changed this ticket")))
+                .andExpect(content().string(containsString("Second text")));
+        open("/tickets/" + newTicket.getId()).andExpect(content().string(containsString("First text")));
+    }
+
+    @Test
+    void answersNotFoundForUnknownTicket() throws Exception {
+        open("/tickets/1").andExpect(status().isNotFound());
+    }
+
+    /** Sends the form of the new ticket. */
+    private ResultActions save(String email, String version, String status, String assigneeId,
+                               String solution) throws Exception {
+        return browser.perform(post("/tickets/" + newTicket.getId())
+                .with(user(email).roles("ADMIN")).with(csrf())
+                .param("version", version).param("status", status)
+                .param("assigneeId", assigneeId).param("solution", solution));
+    }
+
+    private ResultActions open(String address) throws Exception {
+        return browser.perform(get(address).with(user("dinesh@example.com").roles("ADMIN")));
+    }
+}

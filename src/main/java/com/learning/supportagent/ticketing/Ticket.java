@@ -1,5 +1,6 @@
 package com.learning.supportagent.ticketing;
 
+import com.learning.supportagent.ticketing.login.AppUser;
 import java.time.Instant;
 
 import jakarta.persistence.Entity;
@@ -8,7 +9,9 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 /** One support ticket. Each object is one row of the {@code tickets} table. */
 @Entity
@@ -33,6 +36,17 @@ public class Ticket {
 
     private Instant createdAt;
 
+    /** The admin who works on the ticket, or null. Loaded with the ticket, because pages show it. */
+    @ManyToOne
+    private AppUser assignee;
+
+    /** How the problem was solved, or null. */
+    private String solution;
+
+    /** JPA adds 1 at every change and refuses to save over a newer version. */
+    @Version
+    private long version;
+
     /** Only for JPA, which creates an empty object and then fills it from the row. */
     protected Ticket() {
     }
@@ -52,6 +66,23 @@ public class Ticket {
         this.body = body;
         this.status = TicketStatus.NEW;
         this.createdAt = Instant.now();
+    }
+
+    /**
+     * Changes the work on this ticket.
+     *
+     * @param status   new status
+     * @param assignee admin who works on it, or null for nobody
+     * @param solution how the problem was solved, or null
+     * @throws TicketChangeRefusedException if a resolved ticket would have no solution
+     */
+    void changeWork(TicketStatus status, AppUser assignee, String solution) {
+        if (status == TicketStatus.RESOLVED && solution == null) {
+            throw new TicketChangeRefusedException("Write the solution before you resolve the ticket.");
+        }
+        this.status = status;
+        this.assignee = assignee;
+        this.solution = solution;
     }
 
     /**
@@ -92,5 +123,17 @@ public class Ticket {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public AppUser getAssignee() {
+        return assignee;
+    }
+
+    public String getSolution() {
+        return solution;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

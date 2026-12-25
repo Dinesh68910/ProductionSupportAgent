@@ -83,9 +83,12 @@ class LoginTests {
                 .andExpect(redirectedUrl("/login?error"));
     }
 
+    /** The start address leads to the ticket list, which shows who is logged in. */
     @Test
-    void greetsByName() throws Exception {
+    void showsNameOnTicketList() throws Exception {
         browser.perform(get("/").with(user("roja@example.com").roles("ADMIN")))
+                .andExpect(redirectedUrl("/tickets"));
+        browser.perform(get("/tickets").with(user("roja@example.com").roles("ADMIN")))
                 .andExpect(content().string(containsString("Roja")));
     }
 

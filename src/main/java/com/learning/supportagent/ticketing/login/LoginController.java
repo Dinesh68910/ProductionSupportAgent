@@ -1,19 +1,11 @@
 package com.learning.supportagent.ticketing.login;
 
-import java.security.Principal;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/** Shows the login page and the first page after the login. */
+/** Shows the login page and leads to the first page after the login. */
 @Controller
 public class LoginController {
-
-    private final AppUserRepository users;
-
-    public LoginController(AppUserRepository users) {
-        this.users = users;
-    }
 
     /** Shows the form. Spring Security itself handles the submitted form (POST /login). */
     @GetMapping("/login")
@@ -21,15 +13,9 @@ public class LoginController {
         return "login";
     }
 
-    /**
-     * Shows who is logged in. Step 6.2 replaces this page with the ticket list.
-     *
-     * @param principal the logged-in user; its name is the email address
-     */
+    /** Sends the start address, where people land after the login, on to the ticket list. */
     @GetMapping("/")
-    String home(Principal principal, Model model) {
-        model.addAttribute("name", users.findByEmailIgnoreCase(principal.getName())
-                .map(AppUser::getName).orElse(principal.getName()));
-        return "home";
+    String home() {
+        return "redirect:/tickets";
     }
 }

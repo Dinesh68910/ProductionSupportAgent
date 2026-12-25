@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Support tickets</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topBar}"></header>
+<main class="content">
+    <h1>Tickets</h1>
+
+    <div class="list-tools">
+        <nav class="filter" aria-label="Filter by status">
+            <a th:href="@{/tickets}"
+               th:attr="aria-current=${status == null and number.isEmpty()} ? 'page'">All</a>
+            <a th:each="option : ${statuses}" th:href="@{/tickets(status=${option.name()})}"
+               th:attr="aria-current=${option == status} ? 'page'" th:text="${option.label}">New</a>
+        </nav>
+        <form class="search" method="get" th:action="@{/tickets}" role="search">
+            <label for="number">Ticket number</label>
+            <input id="number" name="number" th:value="${number}" placeholder="TKT-1001">
+            <button type="submit">Search</button>
+        </form>
+    </div>
+
+    <!-- th:text shows the content as plain text, so HTML in an email cannot run in this page. -->
+    <div class="table-box" th:unless="${tickets.isEmpty()}">
+        <table>
+            <thead>
+            <tr><th>Number</th><th>Subject</th><th>Sender</th><th>Status</th><th>Assigned to</th><th>Created</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="ticket : ${tickets}">
+                <td class="short"><a th:href="@{/tickets/{id}(id=${ticket.id})}" th:text="${ticket.number}">TKT-1001</a></td>
+                <td class="subject" th:text="${ticket.subject.isBlank()} ? '(no subject)' : ${ticket.subject}">Subject</td>
+                <td th:text="${ticket.sender}">Sender</td>
+                <td class="short"><span class="status" th:classappend="${ticket.status.name()}"
+                                        th:text="${ticket.status.label}">New</span></td>
+                <td th:text="${ticket.assignee?.name} ?: 'Nobody'">Nobody</td>
+                <td class="short" th:text="${#temporals.format(ticket.createdAt, 'dd MMM yyyy, HH:mm')}">Date</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="message" role="status" th:if="${tickets.isEmpty()}"
+       th:text="${number.isEmpty()} ? 'There are no tickets here.' : |No ticket has the number ${number}.|">Empty</p>
+
+    <nav class="pages" aria-label="Pages" th:if="${tickets.totalPages > 1}">
+        <a th:if="${tickets.hasPrevious()}"
+           th:href="@{/tickets(status=${status?.name()}, page=${tickets.number - 1})}">Newer</a>
+        <span th:text="|Page ${tickets.number + 1} of ${tickets.totalPages}|">Page 1 of 2</span>
+        <a th:if="${tickets.hasNext()}"
+           th:href="@{/tickets(status=${status?.name()}, page=${tickets.number + 1})}">Older</a>
+    </nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The bar at the top of every page after the login. -->
+<header class="top-bar" th:fragment="topBar">
+    <a class="home" th:href="@{/tickets}">Support tickets</a>
+    <form method="post" th:action="@{/logout}">
+        <span th:text="${userName}">Name</span>
+        <button type="submit" class="secondary">Log out</button>
+    </form>
+</header>
+</body>
+</html>

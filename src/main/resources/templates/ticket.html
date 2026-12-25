@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${ticket.number} - Support tickets|">Ticket</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topBar}"></header>
+<main class="content">
+    <p><a th:href="@{/tickets}">Back to all tickets</a></p>
+    <h1 class="subject">
+        <span th:text="${ticket.number}">TKT-1001</span>:
+        <span th:text="${ticket.subject.isBlank()} ? '(no subject)' : ${ticket.subject}">Subject</span>
+    </h1>
+
+    <p class="message" role="status" th:if="${param.saved}">Your changes are saved.</p>
+    <p class="message error" role="alert" th:if="${error}" th:text="${error}">Error</p>
+
+    <div class="ticket">
+        <section aria-label="Emails">
+            <article class="email">
+                <p class="from"><strong th:text="${ticket.sender}">Sender</strong>
+                    <span th:text="${#temporals.format(ticket.createdAt, 'dd MMM yyyy, HH:mm')}">Date</span></p>
+                <p class="email-text" th:text="${ticket.body.isBlank()} ? '(no text)' : ${ticket.body}">Text</p>
+            </article>
+            <article class="email" th:each="message : ${messages}">
+                <p class="from"><strong th:text="${message.sender}">Sender</strong>
+                    <span th:text="${#temporals.format(message.createdAt, 'dd MMM yyyy, HH:mm')}">Date</span></p>
+                <p class="email-text" th:text="${message.body.isBlank()} ? '(no text)' : ${message.body}">Text</p>
+            </article>
+        </section>
+
+        <form class="work" method="post" th:action="@{/tickets/{id}(id=${ticket.id})}">
+            <input type="hidden" name="version" th:value="${form.version}">
+            <label for="status">Status</label>
+            <select id="status" name="status">
+                <option th:each="option : ${statuses}" th:value="${option.name()}" th:text="${option.label}"
+                        th:selected="${option == form.status}">New</option>
+            </select>
+            <label for="assigneeId">Assigned to</label>
+            <select id="assigneeId" name="assigneeId">
+                <option value="">Nobody</option>
+                <option th:each="user : ${users}" th:value="${user.id}" th:text="${user.name}"
+                        th:selected="${user.id == form.assigneeId}">Name</option>
+            </select>
+            <label for="solution">Solution</label>
+            <textarea id="solution" name="solution" rows="8" aria-describedby="solution-help"
+                      th:text="${form.solution}"></textarea>
+            <p id="solution-help" class="help">Required when the status is Resolved.</p>
+            <button type="submit">Save</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

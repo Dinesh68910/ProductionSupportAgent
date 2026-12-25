@@ -1,8 +1,12 @@
 package com.learning.supportagent.ticketing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.learning.supportagent.TestDatabase;
+import com.learning.supportagent.ticketing.login.AppUser;
+import com.learning.supportagent.ticketing.login.AppUserRepository;
+import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 /** Tests which emails are follow-ups. Each test's changes are undone. */
 @DataJpaTest(properties = {
@@ -28,6 +33,9 @@ class TicketServiceTests {
 
     @Autowired
     private TicketMessageRepository messages;
+
+    @Autowired
+    private AppUserRepository users;
 
     private Ticket ticket;
 
@@ -78,6 +86,77 @@ class TicketServiceTests {
                 List.of("<1@example.com>"))).isEmpty();
 
         assertThat(messages.count()).isZero();
+    }
+
+    /** People may type the number with or without the prefix. */
+    @ParameterizedTest
+    @ValueSource(strings = {"TKT-%d", "tkt-%d", "%d", "  %d "})
+    void findsTicketByNumber(String text) {
+        assertThat(service.findByNumber(text.formatted(ticket.getId()))).contains(ticket);
+    }
+
+    /** Anything that is not exactly a known number finds nothing, and never causes an error. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "1", "TKT-", "502 error", "99999999999999999999999", "' OR 1=1"})
+    void findsNothingForOtherText(String text) {
+        assertThat(service.findByNumber(text)).isEmpty();
+    }
+
+    /** 21 tickets with 20 on a page: the oldest one is alone on the second page. */
+    @Test
+    void listsNewestFirstInPages() {
+        for (int i = 2; i <= 21; i++) {
+            service.create("<" + i + "@example.com>", "asha@example.com", "Login", "x");
+        }
+
+        assertThat(service.list(null, 0)).hasSize(20)
+                .extracting(Ticket::getId).isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(service.list(TicketStatus.NEW, 1)).containsExactly(ticket);
+        assertThat(service.list(null, -1).getNumber()).isZero();
+        assertThat(service.list(TicketStatus.RESOLVED, 0)).isEmpty();
+    }
+
+    @Test
+    void savesStatusAssigneeAndSolution() {
+        AppUser roja = users.save(new AppUser("roja@example.com", "Roja", "hash"));
+
+        service.update(ticket.getId(),
+                new TicketForm(0, TicketStatus.RESOLVED, roja.getId(), "  Restarted the server.\n"));
+
+        Ticket saved = service.find(ticket.getId()).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(saved.getAssignee()).isEqualTo(roja);
+        assertThat(saved.getSolution()).isEqualTo("Restarted the server.");
+        assertThat(saved.getVersion()).isEqualTo(1);
+    }
+
+    /** Task 8 learns from resolved tickets, so each one needs a solution. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  \n "})
+    void refusesResolvedWithoutSolution(String solution) {
+        assertThatThrownBy(() -> service.update(ticket.getId(),
+                new TicketForm(0, TicketStatus.RESOLVED, null, solution)))
+                .isInstanceOf(TicketChangeRefusedException.class).hasMessageContaining("solution");
+        assertThat(ticket.getStatus()).isEqualTo(TicketStatus.NEW);
+    }
+
+    @Test
+    void refusesUnknownPersonAndMissingStatus() {
+        assertThatThrownBy(() -> service.update(ticket.getId(),
+                new TicketForm(0, TicketStatus.NEW, 999_999L, ""))).isInstanceOf(TicketChangeRefusedException.class);
+        assertThatThrownBy(() -> service.update(ticket.getId(),
+                new TicketForm(0, null, null, ""))).isInstanceOf(TicketChangeRefusedException.class);
+    }
+
+    /** Both admins opened version 0. The second one to save must not overwrite the first. */
+    @Test
+    void refusesChangeOfOldVersion() {
+        service.update(ticket.getId(), new TicketForm(0, TicketStatus.IN_PROGRESS, null, "First"));
+
+        assertThatThrownBy(() -> service.update(ticket.getId(),
+                new TicketForm(0, TicketStatus.NEW, null, "Second")))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(ticket.getSolution()).isEqualTo("First");
     }
 
     /** No number, an unknown number, a number that is too long, and only the prefix. */

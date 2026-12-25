@@ -1,12 +1,20 @@
 package com.learning.supportagent.ticketing;
 
+import com.learning.supportagent.ticketing.login.AppUser;
+import com.learning.supportagent.ticketing.login.AppUserRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The ticket actions that the rest of the application uses. */
 @Service
@@ -16,12 +24,21 @@ public class TicketService {
     private static final Pattern TICKET_NUMBER =
             Pattern.compile("\\bTKT-(\\d{1,18})\\b", Pattern.CASE_INSENSITIVE);
 
+    /** What a person may type in the search box: TKT-1001 or only 1001. */
+    private static final Pattern SEARCHED_NUMBER =
+            Pattern.compile("(?:TKT-)?(\\d{1,18})", Pattern.CASE_INSENSITIVE);
+
+    private static final int TICKETS_PER_PAGE = 20;
+
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
+    private final AppUserRepository users;
 
-    public TicketService(TicketRepository tickets, TicketMessageRepository messages) {
+    public TicketService(TicketRepository tickets, TicketMessageRepository messages,
+                         AppUserRepository users) {
         this.tickets = tickets;
         this.messages = messages;
+        this.users = users;
     }
 
     /**
@@ -77,6 +94,65 @@ public class TicketService {
     public long countLastHour(String sender) {
         return tickets.countBySenderIgnoreCaseAndCreatedAtAfter(
                 sender, Instant.now().minus(1, ChronoUnit.HOURS));
+    }
+
+    /**
+     * Returns one page of tickets, newest first.
+     *
+     * @param status only tickets with this status, or null for all
+     * @param page   number of the page; the first one is 0, and negative numbers count as 0
+     */
+    public Page<Ticket> list(TicketStatus status, int page) {
+        Pageable wanted = PageRequest.of(Math.max(page, 0), TICKETS_PER_PAGE,
+                Sort.by("id").descending());
+        return status == null ? tickets.findAll(wanted) : tickets.findByStatus(status, wanted);
+    }
+
+    /**
+     * Finds the ticket whose number a person typed.
+     *
+     * @param text {@code TKT-1001}, {@code tkt-1001} or {@code 1001}; spaces around it do not matter
+     * @return the ticket, or empty if the text is not a number or no ticket has it
+     */
+    public Optional<Ticket> findByNumber(String text) {
+        Matcher number = SEARCHED_NUMBER.matcher(text.strip());
+        return number.matches() ? tickets.findById(Long.valueOf(number.group(1))) : Optional.empty();
+    }
+
+    /** Finds a ticket by its id, such as 1001. */
+    public Optional<Ticket> find(long id) {
+        return tickets.findById(id);
+    }
+
+    /** Returns the follow-up emails of a ticket, oldest first. */
+    public List<TicketMessage> followUpsOf(Ticket ticket) {
+        return messages.findByTicketIdOrderById(ticket.getId());
+    }
+
+    /**
+     * Saves what an admin entered on the details page.
+     *
+     * @param id   id of the ticket, such as 1001
+     * @param form the entered values
+     * @throws TicketChangeRefusedException      if the values break a rule
+     * @throws OptimisticLockingFailureException if somebody changed the ticket after the page was opened
+     */
+    @Transactional
+    public void update(long id, TicketForm form) {
+        Ticket ticket = tickets.findById(id).orElseThrow(
+                () -> new TicketChangeRefusedException("This ticket does not exist."));
+        if (ticket.getVersion() != form.version()) {
+            throw new OptimisticLockingFailureException("Ticket " + id + " was changed by somebody else");
+        }
+        if (form.status() == null) {
+            throw new TicketChangeRefusedException("Choose a status.");
+        }
+        AppUser assignee = form.assigneeId() == null ? null : users.findById(form.assigneeId())
+                .orElseThrow(() -> new TicketChangeRefusedException("This person does not exist."));
+        String solution = form.solution() == null || form.solution().isBlank()
+                ? null : form.solution().strip();
+        ticket.changeWork(form.status(), assignee, solution);
+        tickets.saveAndFlush(ticket);
     }
 
     /** Finds the ticket whose number is in the text; the first number counts. */
