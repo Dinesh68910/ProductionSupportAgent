@@ -1,5 +1,8 @@
 package com.learning.supportagent.ticketing;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -14,4 +17,16 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
      * @param messageId ID of the email
      */
     boolean existsByMessageId(String messageId);
+
+    /**
+     * Finds the newest ticket of one person that was created by one of these emails.
+     *
+     * @param messageIds IDs of the emails in a conversation
+     * @param sender     email address; upper and lower case do not matter
+     */
+    Optional<Ticket> findFirstByMessageIdInAndSenderIgnoreCaseOrderByIdDesc(
+            List<String> messageIds, String sender);
+
+    /** Counts the tickets of one person that were created after a moment. */
+    long countBySenderIgnoreCaseAndCreatedAtAfter(String sender, Instant moment);
 }

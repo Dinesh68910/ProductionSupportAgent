@@ -7,7 +7,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.learning.supportagent.ticketing.Ticket;
 import com.learning.supportagent.ticketing.TicketService;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 
@@ -15,7 +18,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 class EmailHandlerTests {
 
     private static final IncomingEmail EMAIL =
-            new IncomingEmail("<1@example.com>", "asha@example.com", "Error 502", "Down", false);
+            new IncomingEmail("<1@example.com>", "asha@example.com", "Error 502", "Down", false, List.of());
 
     private final TicketService tickets = mock(TicketService.class);
     private final TicketReplySender replies = mock(TicketReplySender.class);
@@ -32,6 +35,20 @@ class EmailHandlerTests {
         verify(replies, never()).sendTicketCreated(any(), any());
     }
 
+    /** A follow-up gives no new ticket and no reply. */
+    @Test
+    void addsFollowUpToTicket() {
+        Ticket ticket = savedTicket();
+        when(tickets.addFollowUp(
+                "<1@example.com>", "asha@example.com", "Error 502", "Down", List.of()))
+                .thenReturn(Optional.of(ticket));
+
+        handler.handle(EMAIL);
+
+        verify(tickets, never()).create(any(), any(), any(), any());
+        verify(replies, never()).sendTicketCreated(any(), any());
+    }
+
     /** An error stays inside, so later emails are still handled. Without a ticket, no reply. */
     @Test
     void doesNotPassErrorsOn() {
@@ -40,5 +57,11 @@ class EmailHandlerTests {
 
         assertThatCode(() -> handler.handle(EMAIL)).doesNotThrowAnyException();
         verify(replies, never()).sendTicketCreated(any(), any());
+    }
+
+    private static Ticket savedTicket() {
+        Ticket ticket = mock(Ticket.class);
+        when(ticket.getNumber()).thenReturn("TKT-1001");
+        return ticket;
     }
 }

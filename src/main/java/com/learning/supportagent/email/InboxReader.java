@@ -9,6 +9,8 @@ import jakarta.mail.internet.MimeMessage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.integration.mail.inbound.ImapMailReceiver;
@@ -17,6 +19,9 @@ import org.springframework.integration.mail.inbound.ImapMailReceiver;
 public class InboxReader {
 
     private static final Logger log = LoggerFactory.getLogger(InboxReader.class);
+
+    /** One email ID, such as {@code <abc@example.com>}. */
+    private static final Pattern EMAIL_ID = Pattern.compile("<[^<>\\s]+>");
 
     private final ImapMailReceiver receiver;
 
@@ -49,7 +54,16 @@ public class InboxReader {
         String sender = senderOf(message);
         return new IncomingEmail(idOf(message), sender,
                 subject == null ? "" : EmailTextCleaner.clean(subject), bodyOf(message),
-                AutomaticEmailDetector.isAutomatic(message, sender));
+                AutomaticEmailDetector.isAutomatic(message, sender), referencesOf(message));
+    }
+
+    /**
+     * Returns the IDs of the earlier emails in the conversation. Mail programs write them in hidden
+     * headers when someone answers. At most 100, so a strange email cannot cause a huge search.
+     */
+    private static List<String> referencesOf(MimeMessage message) throws MessagingException {
+        String headers = message.getHeader("References", " ") + " " + message.getHeader("In-Reply-To", " ");
+        return EMAIL_ID.matcher(headers).results().map(MatchResult::group).distinct().limit(100).toList();
     }
 
     /**

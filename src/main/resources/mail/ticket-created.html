@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Mail programs ignore most modern CSS, so this uses a table and styles inside each tag. -->
+<body style="margin:0; padding:0; background-color:#ffffff;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+       style="max-width:560px; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:22px; color:#1f2937;">
+  <tr>
+    <td style="padding:16px 0; border-bottom:3px solid #1d4ed8; font-size:18px; font-weight:bold;">
+      [{{number}}] Ticket created
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:20px 0 0 0;">
+      <p style="margin:0 0 14px 0;">Hello,</p>
+      <p style="margin:0 0 18px 0;">Thank you for contacting us. We have received your request and created a support ticket for it.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+             style="background-color:#f3f4f6; font-size:14px; line-height:22px;">
+        <tr>
+          <td width="130" style="padding:12px 16px 4px 16px; color:#4b5563;">Ticket number</td>
+          <td style="padding:12px 16px 4px 16px; font-weight:bold;">{{number}}</td>
+        </tr>
+        <tr>
+          <td width="130" style="padding:4px 16px 12px 16px; color:#4b5563;">Status</td>
+          <td style="padding:4px 16px 12px 16px; font-weight:bold;">New</td>
+        </tr>
+      </table>
+      <p style="margin:20px 0 0 0; font-weight:bold;">What happens next</p>
+      <p style="margin:0 0 14px 0;">Our support team will review your request.</p>
+      <p style="margin:0; font-weight:bold;">Need to add something?</p>
+      <p style="margin:0 0 20px 0;">Simply reply to this email. Your message will be added to this ticket.</p>
+      <p style="margin:0 0 20px 0;">Kind regards,<br>{{sender}}</p>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:12px 0; border-top:1px solid #d1d5db; font-size:12px; line-height:18px; color:#6b7280;">
+      This is an automated confirmation of your request.
+    </td>
+  </tr>
+</table>
+</body>
+</html>

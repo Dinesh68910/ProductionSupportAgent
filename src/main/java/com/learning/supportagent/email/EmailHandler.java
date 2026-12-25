@@ -2,11 +2,12 @@ package com.learning.supportagent.email;
 
 import com.learning.supportagent.ticketing.Ticket;
 import com.learning.supportagent.ticketing.TicketService;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Decides what to do with one new email. For now: save a ticket and reply. */
+/** Decides what to do with one new email. Add it to a ticket, or create a new one. */
 @Component
 public class EmailHandler {
 
@@ -21,10 +22,10 @@ public class EmailHandler {
     }
 
     /**
-     * Creates a ticket for the email and replies to the sender, unless it already has a ticket.
+     * Adds a follow-up email to its ticket. Any other email gets a new ticket and a reply.
      *
      * <p>An error is logged and not passed on, so one failing email cannot block the others. The
-     * failed email still has no ticket, so the next check tries it again.
+     * failed email is still not saved, so the next check tries it again.
      */
     public void handle(IncomingEmail email) {
         Ticket ticket;
@@ -33,12 +34,18 @@ public class EmailHandler {
             if (tickets.hasTicketFor(email.messageId())) {
                 return;
             }
+            Optional<Ticket> existing = tickets.addFollowUp(email.messageId(), email.sender(),
+                    email.subject(), email.body(), email.references());
+            if (existing.isPresent()) {
+                log.info("{}: follow-up added from {}", existing.get().getNumber(), email.sender());
+                return; // no reply: the sender already got one
+            }
             ticket = tickets.create(
                     email.messageId(), email.sender(), email.subject(), email.body());
             log.info("{} created: \"{}\" from {}", ticket.getNumber(), ticket.getSubject(),
                     ticket.getSender());
         } catch (RuntimeException e) {
-            log.error("No ticket created for email {}; the next check tries again",
+            log.error("Email {} was not saved; the next check tries again",
                     email.messageId(), e);
             return;
         }

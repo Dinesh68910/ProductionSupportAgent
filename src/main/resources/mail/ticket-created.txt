@@ -1,0 +1,20 @@
+[{{number}}] Ticket created
+
+Hello,
+
+Thank you for contacting us. We have received your request and created a support ticket for it.
+
+    Ticket number:  {{number}}
+    Status:         New
+
+What happens next
+Our support team will review your request.
+
+Need to add something?
+Simply reply to this email. Your message will be added to this ticket.
+
+Kind regards,
+{{sender}}
+
+--
+This is an automated confirmation of your request.

@@ -5,7 +5,7 @@
 | 5.1 Create the `tickets` table, entity and repository | Done |
 | 5.2 Save each new email as a ticket | Done |
 | 5.3 Reply to the sender | Done |
-| 5.4 Add follow-up emails to the ticket | Next |
+| 5.4 Add follow-up emails to the ticket | Done |
 
 ---
 
@@ -262,6 +262,7 @@ for AI errors in Task 7.
 ## Goal
 
 A person who sends an email gets one reply: `[TKT-1001] ticket created`. Programs never get a reply.
+The reply appears **inside the sender's own conversation**, not as a separate email.
 
 ## Run it
 
@@ -290,11 +291,36 @@ EmailHandler.handle(email)
               |-- automatic email?                --> log, stop
               |-- the agent's own address?        --> log, stop
               |-- subject contains [TKT-...]?     --> log, stop
+              |-- more than 5 tickets this hour?  --> log, stop
               |-- none of these
                     --> createReply()
                     --> JavaMailSender.send()     smtp.gmail.com, encrypted
                     |-- error --> log; the ticket stays
 ```
+
+## How the reply joins the conversation
+
+The first version used the subject `[TKT-1001] ticket created`. Gmail showed it as a separate conversation,
+because it groups emails only when **both** of these match:
+
+| What | Example | In `createReply` |
+|---|---|---|
+| Hidden headers that name the earlier email | `In-Reply-To: <abc@mail.gmail.com>` | `In-Reply-To`, `References` |
+| The same subject | `Hey` --> `Re: Hey` | `replySubject` |
+
+So the ticket number is now the first line of the text, not the subject.
+
+## The text of the reply
+
+The wording is in two files. Change them freely, without touching Java:
+
+| File | Used by |
+|---|---|
+| `src/main/resources/mail/ticket-created.html` | Most mail programs: with layout |
+| `src/main/resources/mail/ticket-created.txt` | Mail programs that show only text |
+
+`{{number}}` and `{{sender}}` are filled in by `fill`. The name comes from `reply.sender-name` in
+`application.yml`. Keep the content of both files the same, and restart the app after a change.
 
 ## Why loop protection matters
 
@@ -304,14 +330,15 @@ Without protection:
   --> new ticket, we reply --> it replies again --> ... for ever
 ```
 
-There are four layers, because no single one catches everything:
+There are five layers, because no single one catches everything:
 
 | Layer | Stops |
 |---|---|
 | Hidden headers, such as `Auto-Submitted` and `List-Unsubscribe` | Out-of-office messages, newsletters, delivery errors |
 | Sender names, such as `no-reply@` | Programs that forget the headers |
 | Own address | The agent talking to itself |
-| `[TKT-...]` in the subject | Programs that hide everything but keep our subject |
+| `[TKT-...]` in the subject | Answers that already belong to a ticket |
+| At most 5 replies per person per hour (`reply.max-per-hour`) | Everything the other layers miss |
 
 Our own reply also carries `Auto-Submitted: auto-replied`, so other well-behaved programs do not answer us.
 
@@ -322,7 +349,11 @@ Our own reply also carries `Auto-Submitted: auto-replied`, so other well-behaved
 | `AutomaticEmailDetector.isAutomatic` | Was this sent by a program? | Message, sender | true / false | `InboxReader.toEmail` | Damaged email |
 | `isProgramAddress` | Recognizes `no-reply@` and similar | Sender | true / false | `isAutomatic` | Nothing |
 | `TicketReplySender.sendTicketCreated` | Sends the reply if allowed | Ticket number, email | None | `EmailHandler.handle` | Nothing leaves it: errors are logged |
-| `reasonNotToReply` | The rules | Email | A reason, or null | `sendTicketCreated` | Nothing |
+| `reasonNotToReply` | The rules | Email | A reason, or null | `sendTicketCreated` | Database unavailable |
+| `readTemplate` | Reads a wording file at startup | Path | Text | Constructor | Missing file: the app does not start |
+| `fill` | Puts in the ticket number and our name | Template, number | Text | `createReply` | Nothing |
+| `replySubject` | `Hey` becomes `Re: Hey`; removes line breaks | Subject | Subject | `createReply` | Nothing |
+| `TicketService.countLastHour` | Tickets of one person in the last hour | Sender | Number | `reasonNotToReply` | Database unavailable |
 | `createReply` | Builds the message | Ticket number, email | `MimeMessage` | `sendTicketCreated` | Broken sender address |
 
 `JavaMailSender` comes from Spring, set up by `spring.mail` in `application.yml`.
@@ -342,14 +373,17 @@ All use a fake mail server or a stand-in. No test sends a real email.
 1. **Save first, reply second.** Nobody is told about a ticket that does not exist.
 2. **A failed reply is not tried again.** The ticket is safe, but the sender hears nothing, so look for
    `the reply to ... failed` in the log. Trying again could send the same reply twice.
-3. **The reply never repeats the email's text.** Sender addresses can be faked. Otherwise someone could use
-   the agent to deliver their own text to a stranger.
-4. **`In-Reply-To` and `References`** tell mail programs which email we answer.
+3. **The reply never repeats the email's body.** Sender addresses can be faked. Otherwise someone could use
+   the agent to deliver their own text to a stranger. The subject must be repeated for the conversation,
+   so a faked email could still deliver a subject line. Normal mail programs have the same weakness.
+4. **Line breaks are removed from the subject.** In a raw email, a line break in the subject could start a
+   new header, such as `Bcc:`, and send our reply to other people.
 
 ## Limits
 
 - An answer to our reply still becomes a new ticket. Step 5.4 adds it to the existing one.
-- A fully disguised program can still get one reply for each new subject it sends.
+- A fully disguised program can still get up to 5 replies per hour.
+- A person who sends more than 5 new emails in an hour gets tickets for all, but no more replies that hour.
 
 ## AI topics covered
 
@@ -379,5 +413,130 @@ Agents can trigger themselves or each other. Every agent needs a way to stop.
 
 1. **Why is the ticket saved before the reply is sent?** So that the reply is always true.
 2. **What would happen without loop protection?** Two programs could answer each other for ever.
-3. **Why four layers?** Some programs forget the headers, so one check is not enough.
+3. **Why five layers?** Some programs forget the headers, so one check is not enough.
 4. **Why not let AI decide whether to reply?** The rule is simple and must never be wrong by chance.
+
+---
+
+# Step 5.4: Add follow-up emails to the ticket
+
+## Goal
+
+When someone answers our reply, the answer is added to their ticket instead of creating a new one.
+
+## Run it
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+1. Send an email to the test address and wait for the reply in the same conversation.
+2. Press "Reply" in that conversation. The log shows `TKT-...: follow-up added from ...`.
+3. See the stored answers:
+
+```powershell
+& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -U support_agent -d support_agent -c "SELECT ticket_id, sender, left(body, 60) AS body FROM ticket_messages ORDER BY id"
+```
+
+## Flow
+
+```text
+EmailHandler.handle(email)
+  --> TicketService.hasTicketFor()          already saved? --> stop
+  --> TicketService.addFollowUp()
+        1. same conversation?               References header names the email of a ticket
+        2. if not: number in the subject?   findByNumberIn("TKT-1001 still down") --> ticket 1001
+        found, and the same sender?
+              |-- yes --> save a TicketMessage --> log, no reply, stop
+              |-- no  --> empty
+  --> empty: TicketService.create() and reply, as in steps 5.2 and 5.3
+```
+
+| Email | Sender | Result |
+|---|---|---|
+| Answer in the conversation of TKT-1001 | Same person | Added to TKT-1001 |
+| New email, subject `TKT-1001 still down` | Same person | Added to TKT-1001 |
+| Answer in the conversation of TKT-1001 | Someone else | New ticket |
+| Subject `TKT-9999` (does not exist) | Anyone | New ticket |
+| New email, subject `Error 502` | Anyone | New ticket |
+
+**What is `References`?** When you press "Reply", your mail program adds a hidden list with the IDs of the
+earlier emails. The first email's ID is saved in `tickets.message_id`, so the answer leads us to the ticket.
+
+## The new table
+
+One ticket has many messages. The first email stays in `tickets`; later ones go to `ticket_messages`.
+
+| Column | Meaning |
+|---|---|
+| `ticket_id` | The ticket. `REFERENCES`: it must exist |
+| `message_id` | ID of the follow-up email. `UNIQUE`: it is added only once |
+| `sender`, `body`, `created_at` | From the email, and when it was saved |
+
+It is created by `V2__create_ticket_messages.sql`. `V1` stays unchanged, because it has already run.
+
+## Classes and methods
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `TicketService.addFollowUp` | Adds the email if it is a follow-up | Message ID, sender, subject, body, references | The ticket, or empty | `EmailHandler.handle` | Database unavailable |
+| `InboxReader.referencesOf` | Reads the IDs of the earlier emails | Message | List of IDs, often empty | `toEmail` | Damaged email |
+| `TicketService.findByNumberIn` | Finds the ticket named in a text | Subject | The ticket, or empty | `addFollowUp` | Database unavailable |
+| `TicketService.hasTicketFor` (changed) | Now also looks at follow-ups | Message ID | true / false | `isNew`, `handle` | Database unavailable |
+| `TicketMessageRepository.findByTicketIdOrderById` | Messages of a ticket, oldest first | Ticket id | List | Tests now, details page in Task 6 | Database unavailable |
+
+Tests:
+
+| Test | Proves |
+|---|---|
+| `TicketServiceTests.addsFollowUpOfSameConversation` | A normal answer finds its ticket without a number |
+| `TicketServiceTests.addsFollowUpOfSamePerson` | The number is found in different subjects |
+| `TicketServiceTests.refusesFollowUpOfStranger` | Knowing the number and the conversation is not enough |
+| `TicketServiceTests.ignoresSubjectWithoutKnownNumber` | Wrong and impossible numbers are harmless |
+| `EmailHandlerTests.addsFollowUpToTicket` | No new ticket and no reply |
+| `EmailToTicketTests` | The whole path, from first email to follow-up |
+
+## Decisions worth knowing
+
+1. **The sender must match.** Ticket numbers are easy to guess.
+2. **A stranger's email is not lost.** It becomes its own ticket, for a person to look at.
+3. **A follow-up gets no reply.** The sender already knows the number, and it keeps loops impossible.
+
+## Limits
+
+- A colleague who answers in the same conversation gets a separate ticket with its own number.
+- A sender address can be faked, so the check is not perfect. Gmail filters many fakes, not all.
+- The body of an answer usually includes the older quoted text.
+
+## AI topics covered
+
+No model is called yet.
+
+### 1. Conversation context
+A follow-up such as "it works again" means nothing alone. Keeping all messages under one ticket gives the
+model the whole story later, instead of separate pieces.
+**In the code:** `TicketMessage`, `findByTicketIdOrderById`
+
+### 2. Protecting the agent's memory
+Whatever is stored in a ticket will later be read by the model. If anyone could write into any ticket, they
+could plant false information there. This is called *memory poisoning*. The sender check is a first defence.
+**In the code:** the `filter` in `addFollowUp`
+
+### 3. Rules before AI
+A model could guess which ticket an email belongs to. The conversation headers are exact, fast and free.
+Use a model only where simple rules are not enough.
+**In the code:** `addFollowUp`
+
+## Try it yourself
+
+1. Send a **new** email with the subject `TKT-1003 more details` (use your number). It is added to that ticket.
+2. In Gmail, open the reply and choose "Show original". Find `In-Reply-To` and `References`.
+3. In `addFollowUp`, remove the `.filter(...)` and run `TicketServiceTests`. See which test fails, then
+   put it back.
+
+## Check yourself
+
+1. **Why a second table?** One ticket can have any number of follow-ups.
+2. **Why V2 and not a change in V1?** V1 has already run; Flyway would refuse the changed file.
+3. **Why check the sender?** So that a stranger cannot write into someone's ticket.
+4. **Why must `hasTicketFor` look in both tables?** Otherwise a follow-up would be read again on every check.

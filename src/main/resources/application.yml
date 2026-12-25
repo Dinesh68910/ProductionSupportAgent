@@ -56,3 +56,5 @@ inbox:
 # Automatic replies to people who send an email.
 reply:
   enabled: ${REPLY_ENABLED:true}   # false = create tickets without sending any email
+  max-per-hour: 5                  # per person; stops endless answers between two programs
+  sender-name: Support Team        # shown as the sender, and at the end of the email
