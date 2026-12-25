@@ -41,6 +41,7 @@ class EmailAnalystTests {
         assertThat(model.received.messages()).hasSize(2);
         assertThat(systemPrompt()).contains("production support team").doesNotContain("502");
         assertThat(userPrompt()).contains("Subject: Payment page down", "Error 502 since 10:15")
+                .contains("<email>", "</email>")
                 .doesNotContain("{{");
     }
 

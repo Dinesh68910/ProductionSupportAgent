@@ -7,6 +7,8 @@ import dev.langchain4j.service.V;
 /**
  * Lets the model analyze support emails. We write only this interface; LangChain4j creates the class
  * behind it at startup, as Spring Data does for a repository.
+ *
+ * <p>Call it only through {@link EmailAnalyzer}, which checks the email first.
  */
 public interface EmailAnalyst {
 

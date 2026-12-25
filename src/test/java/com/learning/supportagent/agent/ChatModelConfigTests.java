@@ -46,7 +46,7 @@ class ChatModelConfigTests {
         assertThat(answer.text()).isEqualTo("Hello");
         assertThat(answer.tokensIn()).isEqualTo(5);
         assertThat(request.get().replaceAll("\\s", ""))
-                .contains("\"model\":\"test-model\"", "\"temperature\":0.0", "\"content\":\"Hi\"");
+                .contains("\"model\":\"test-model\"", "\"temperature\":0.0", "\"num_predict\":300", "\"content\":\"Hi\"");
     }
 
     /** Ollama receives the fields of our record and the allowed values. */

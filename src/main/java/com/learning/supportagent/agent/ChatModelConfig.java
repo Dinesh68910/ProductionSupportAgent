@@ -26,6 +26,8 @@ public class ChatModelConfig {
                 .temperature(ai.temperature())
                 .timeout(ai.timeout())
                 .maxRetries(0) // one try only; step 7.5 decides when to try again
+                // A model can repeat itself for ever. An analysis needs about 60 tokens.
+                .numPredict(300)
                 // Send the fields of our record along, so Ollama allows only answers that fit.
                 .supportedCapabilities(Capability.RESPONSE_FORMAT_JSON_SCHEMA)
                 .build();

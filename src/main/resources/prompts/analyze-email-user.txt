@@ -1,5 +1,7 @@
-Analyze this support email.
+Analyze the support email inside the email tags.
 
+<email>
 Subject: {{subject}}
 
 {{body}}
+</email>
