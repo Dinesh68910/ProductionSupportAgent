@@ -4,8 +4,8 @@
 |---|---|
 | 5.1 Create the `tickets` table, entity and repository | Done |
 | 5.2 Save each new email as a ticket | Done |
-| 5.3 Reply to the sender | Next |
-| 5.4 Add follow-up emails to the ticket | |
+| 5.3 Reply to the sender | Done |
+| 5.4 Add follow-up emails to the ticket | Next |
 
 ---
 
@@ -211,7 +211,7 @@ Tests:
 
 | Test | Proves |
 |---|---|
-| `EmailToTicketTests.createsOneTicketPerEmail` | The whole path works, and many checks still give one ticket |
+| `EmailToTicketTests.createsOneTicketAndOneReplyPerEmail` | The whole path works, and many checks still give one ticket |
 | `EmailHandlerTests.ignoresEmailThatHasTicket` | A second copy gives no second ticket |
 | `EmailHandlerTests.doesNotPassErrorsOn` | One failing email does not stop the others |
 
@@ -254,3 +254,130 @@ for AI errors in Task 7.
 2. **Why does `handle` catch errors?** So the other emails in the same check are still handled.
 3. **When is a failed email tried again?** On the next check, because it still has no ticket.
 4. **Why check `hasTicketFor` twice?** The first avoids a download; the second catches two copies in one check.
+
+---
+
+# Step 5.3: Reply to the sender
+
+## Goal
+
+A person who sends an email gets one reply: `[TKT-1001] ticket created`. Programs never get a reply.
+
+## Run it
+
+```powershell
+# With real replies
+.\mvnw.cmd spring-boot:run
+
+# Tickets only, no emails sent
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--reply.enabled=false"
+```
+
+**Every new ticket from a person sends a real email.** On the very first start, this includes the emails
+of the last 3 days. Emails that already have a ticket never get a reply later.
+
+## Flow
+
+```text
+InboxReader.toEmail(message)
+  --> AutomaticEmailDetector.isAutomatic()        headers and sender --> IncomingEmail.automatic
+
+EmailHandler.handle(email)
+  --> TicketService.create()                      the ticket is saved first
+  --> TicketReplySender.sendTicketCreated()
+        --> reasonNotToReply()
+              |-- replies turned off?             --> log, stop
+              |-- automatic email?                --> log, stop
+              |-- the agent's own address?        --> log, stop
+              |-- subject contains [TKT-...]?     --> log, stop
+              |-- none of these
+                    --> createReply()
+                    --> JavaMailSender.send()     smtp.gmail.com, encrypted
+                    |-- error --> log; the ticket stays
+```
+
+## Why loop protection matters
+
+```text
+Without protection:
+  someone on holiday writes --> we reply --> their out-of-office program replies
+  --> new ticket, we reply --> it replies again --> ... for ever
+```
+
+There are four layers, because no single one catches everything:
+
+| Layer | Stops |
+|---|---|
+| Hidden headers, such as `Auto-Submitted` and `List-Unsubscribe` | Out-of-office messages, newsletters, delivery errors |
+| Sender names, such as `no-reply@` | Programs that forget the headers |
+| Own address | The agent talking to itself |
+| `[TKT-...]` in the subject | Programs that hide everything but keep our subject |
+
+Our own reply also carries `Auto-Submitted: auto-replied`, so other well-behaved programs do not answer us.
+
+## Classes and methods
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `AutomaticEmailDetector.isAutomatic` | Was this sent by a program? | Message, sender | true / false | `InboxReader.toEmail` | Damaged email |
+| `isProgramAddress` | Recognizes `no-reply@` and similar | Sender | true / false | `isAutomatic` | Nothing |
+| `TicketReplySender.sendTicketCreated` | Sends the reply if allowed | Ticket number, email | None | `EmailHandler.handle` | Nothing leaves it: errors are logged |
+| `reasonNotToReply` | The rules | Email | A reason, or null | `sendTicketCreated` | Nothing |
+| `createReply` | Builds the message | Ticket number, email | `MimeMessage` | `sendTicketCreated` | Broken sender address |
+
+`JavaMailSender` comes from Spring, set up by `spring.mail` in `application.yml`.
+
+Tests:
+
+| Test class | Proves |
+|---|---|
+| `AutomaticEmailDetectorTests` | Which headers and addresses count as automatic, and that people do not |
+| `TicketReplySenderTests` | Every rule above, and that errors do not stop the agent |
+| `EmailToTicketTests` | The whole path: one reply to a person, none to `no-reply@` |
+
+All use a fake mail server or a stand-in. No test sends a real email.
+
+## Decisions worth knowing
+
+1. **Save first, reply second.** Nobody is told about a ticket that does not exist.
+2. **A failed reply is not tried again.** The ticket is safe, but the sender hears nothing, so look for
+   `the reply to ... failed` in the log. Trying again could send the same reply twice.
+3. **The reply never repeats the email's text.** Sender addresses can be faked. Otherwise someone could use
+   the agent to deliver their own text to a stranger.
+4. **`In-Reply-To` and `References`** tell mail programs which email we answer.
+
+## Limits
+
+- An answer to our reply still becomes a new ticket. Step 5.4 adds it to the existing one.
+- A fully disguised program can still get one reply for each new subject it sends.
+
+## AI topics covered
+
+No model is called yet.
+
+### 1. The first action
+Until now the agent only observed and remembered. This is its first *act* that other people notice, and it
+cannot be undone. That is why its rules are strict.
+**In the code:** `TicketReplySender`
+
+### 2. Guardrails in code
+Whether an email may be sent is decided by plain Java rules, not by a model. Rules give the same answer
+every time and can be tested. Task 9 uses the same idea: the model suggests, code and people decide.
+**In the code:** `reasonNotToReply`
+
+### 3. Loop prevention
+Agents can trigger themselves or each other. Every agent needs a way to stop.
+**In the code:** `AutomaticEmailDetector`, and the `Auto-Submitted` header in `createReply`
+
+## Try it yourself
+
+1. Send an email from your own account. You get one reply, and the log shows `reply sent to`.
+2. Start with `--reply.enabled=false` and send another. You get a ticket, but no reply.
+3. In Gmail, open the reply and choose "Show original". Find `Auto-Submitted: auto-replied`.
+
+## Check yourself
+
+1. **Why is the ticket saved before the reply is sent?** So that the reply is always true.
+2. **What would happen without loop protection?** Two programs could answer each other for ever.
+3. **Why four layers?** Some programs forget the headers, so one check is not enough.
+4. **Why not let AI decide whether to reply?** The rule is simple and must never be wrong by chance.

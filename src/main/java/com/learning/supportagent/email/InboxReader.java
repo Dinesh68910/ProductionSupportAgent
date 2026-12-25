@@ -43,11 +43,13 @@ public class InboxReader {
         return emails;
     }
 
-    /** Copies the sender, subject, body and message ID out of the mail library's object. */
+    /** Copies the parts we need out of the mail library's object. */
     private IncomingEmail toEmail(MimeMessage message) throws MessagingException, IOException {
         String subject = message.getSubject();
-        return new IncomingEmail(idOf(message), senderOf(message),
-                subject == null ? "" : EmailTextCleaner.clean(subject), bodyOf(message));
+        String sender = senderOf(message);
+        return new IncomingEmail(idOf(message), sender,
+                subject == null ? "" : EmailTextCleaner.clean(subject), bodyOf(message),
+                AutomaticEmailDetector.isAutomatic(message, sender));
     }
 
     /**

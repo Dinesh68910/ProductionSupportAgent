@@ -5,6 +5,19 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/support_agent}
     username: ${DB_USERNAME:support_agent}
     password: ${DB_PASSWORD}
+  mail:                    # sending emails (SMTP); reading them is configured under "inbox"
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true     # never send the password without encryption
+      "[mail.smtp.ssl.checkserveridentity]": true   # make sure it really is Gmail
+      "[mail.smtp.connectiontimeout]": 10000    # 10 seconds
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
   jpa:
     hibernate:
       ddl-auto: validate   # Flyway creates the tables; Hibernate only checks that they match
@@ -39,3 +52,7 @@ inbox:
   folder: INBOX
   poll-interval: 30s       # how often to check for emails
   lookback-days: 3         # only look at emails received in the last days
+
+# Automatic replies to people who send an email.
+reply:
+  enabled: ${REPLY_ENABLED:true}   # false = create tickets without sending any email

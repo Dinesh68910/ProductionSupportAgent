@@ -7,6 +7,8 @@ package com.learning.supportagent.email;
  * @param sender    email address of the sender
  * @param subject   subject line; empty if there is none
  * @param body      clean text of the email, without HTML
+ * @param automatic true if a program sent it, such as an out-of-office message
  */
-public record IncomingEmail(String messageId, String sender, String subject, String body) {
+public record IncomingEmail(String messageId, String sender, String subject, String body,
+                            boolean automatic) {
 }

@@ -15,12 +15,13 @@ import org.springframework.dao.DataAccessResourceFailureException;
 class EmailHandlerTests {
 
     private static final IncomingEmail EMAIL =
-            new IncomingEmail("<1@example.com>", "asha@example.com", "Error 502", "Down");
+            new IncomingEmail("<1@example.com>", "asha@example.com", "Error 502", "Down", false);
 
     private final TicketService tickets = mock(TicketService.class);
-    private final EmailHandler handler = new EmailHandler(tickets);
+    private final TicketReplySender replies = mock(TicketReplySender.class);
+    private final EmailHandler handler = new EmailHandler(tickets, replies);
 
-    /** A second copy of the same email in one check gives no second ticket. */
+    /** A second copy of the same email in one check gives no second ticket and no second reply. */
     @Test
     void ignoresEmailThatHasTicket() {
         when(tickets.hasTicketFor("<1@example.com>")).thenReturn(true);
@@ -28,14 +29,16 @@ class EmailHandlerTests {
         handler.handle(EMAIL);
 
         verify(tickets, never()).create(any(), any(), any(), any());
+        verify(replies, never()).sendTicketCreated(any(), any());
     }
 
-    /** An error stays inside, so the emails after this one are still handled. */
+    /** An error stays inside, so later emails are still handled. Without a ticket, no reply. */
     @Test
     void doesNotPassErrorsOn() {
         when(tickets.create(any(), any(), any(), any()))
                 .thenThrow(new DataAccessResourceFailureException("database is down"));
 
         assertThatCode(() -> handler.handle(EMAIL)).doesNotThrowAnyException();
+        verify(replies, never()).sendTicketCreated(any(), any());
     }
 }

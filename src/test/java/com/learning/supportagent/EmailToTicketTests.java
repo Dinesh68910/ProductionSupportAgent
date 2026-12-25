@@ -21,12 +21,17 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Runs the whole path: fake mailbox, timer, reader, handler and temporary database. */
+/** Runs the whole path: fake mailbox, timer, reader, handler, temporary database and reply. */
 @SpringBootTest(properties = {
         "inbox.enabled=true",
         "inbox.protocol=imap",
         "inbox.host=localhost",
         "inbox.poll-interval=200ms",
+        "spring.mail.host=localhost",
+        // No encryption: the fake server has only a self-made certificate, which Java refuses.
+        "spring.mail.properties.[mail.smtp.starttls.enable]=false",
+        "spring.mail.properties.[mail.smtp.starttls.required]=false",
+        "reply.enabled=true",
         "MAIL_USERNAME=support@example.com",
         "MAIL_PASSWORD=secret",
         "DB_PASSWORD=not-a-real-password"
@@ -40,12 +45,13 @@ class EmailToTicketTests {
     @Autowired
     private TicketRepository tickets;
 
-    /** Starts the fake mail server before Spring, and tells Spring its port. */
+    /** Starts the fake mail server before Spring, and tells Spring its ports. */
     @DynamicPropertySource
     static void startMailServer(DynamicPropertyRegistry settings) {
         server.start();
         server.setUser("support@example.com", "secret");
         settings.add("inbox.port", () -> server.getImap().getPort());
+        settings.add("spring.mail.port", () -> server.getSmtp().getPort());
     }
 
     @AfterAll
@@ -54,14 +60,14 @@ class EmailToTicketTests {
     }
 
     /**
-     * One email gives exactly one ticket, although the inbox is checked many times. The second
-     * email proves that later checks really ran.
+     * One email gives exactly one ticket and one reply, although the inbox is checked many times.
+     * The second email is automatic: it gives a ticket but no reply.
      */
     @Test
-    void createsOneTicketPerEmail() throws Exception {
-        String firstId = send("Payment\0 page down", "Error 502"); // \0 cannot be stored as it is
+    void createsOneTicketAndOneReplyPerEmail() throws Exception {
+        String firstId = send("asha@example.com", "Payment\0 page down", "Error 502"); // \0 cannot be stored as it is
         await().atMost(20, SECONDS).until(() -> tickets.count() == 1);
-        send("Cannot log in", "Password refused");
+        send("no-reply@example.com", "Security alert", "New login");
         await().atMost(20, SECONDS).until(() -> tickets.count() == 2);
         Thread.sleep(1000); // about five more checks
 
@@ -73,12 +79,22 @@ class EmailToTicketTests {
         assertThat(first.getSubject()).isEqualTo("Payment page down");
         assertThat(first.getBody()).isEqualTo("Error 502");
         assertThat(first.getStatus()).isEqualTo(TicketStatus.NEW);
+
+        assertThat(server.getReceivedMessagesForDomain("no-reply@example.com")).isEmpty();
+        MimeMessage[] replies = server.getReceivedMessagesForDomain("asha@example.com");
+        assertThat(replies).hasSize(1);
+        assertThat(replies[0].getSubject()).isEqualTo("[TKT-1001] ticket created");
+        assertThat(replies[0].getFrom()[0]).hasToString("support@example.com");
+        assertThat(replies[0].getHeader("Auto-Submitted")).containsExactly("auto-replied");
+        assertThat(replies[0].getHeader("In-Reply-To")).containsExactly(firstId);
+        assertThat(replies[0].getContent().toString()).contains("TKT-1001")
+                .doesNotContain("Error 502"); // the reply never repeats the email's text
     }
 
     /** Sends an email to the fake mailbox and returns its message ID. */
-    private String send(String subject, String body) throws Exception {
+    private String send(String from, String subject, String body) throws Exception {
         MimeMessage message = new MimeMessage(server.getSmtp().createSession());
-        message.setFrom("asha@example.com");
+        message.setFrom(from);
         message.setRecipients(Message.RecipientType.TO, "support@example.com");
         message.setSubject(subject, "UTF-8");
         message.setText(body);
