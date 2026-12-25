@@ -3,6 +3,7 @@ package com.learning.supportagent.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
@@ -22,6 +23,7 @@ class AgentPropertiesTests {
         context.run(ctx -> {
             AgentProperties properties = ctx.getBean(AgentProperties.class);
             assertThat(properties.ai().temperature()).isZero();
+            assertThat(properties.ai().timeout()).isEqualTo(Duration.ofMinutes(2));
             assertThat(properties.ai().embeddingModel()).isEqualTo("nomic-embed-text");
             assertThat(properties.search().maxResults()).isEqualTo(5);
         });
@@ -39,6 +41,13 @@ class AgentPropertiesTests {
     void rejectsScoreAboveOne() {
         assertThatThrownBy(() -> new AgentProperties.Search(5, 1.5))
                 .hasMessageContaining("agent.search.min-score");
+    }
+
+    /** Without a time limit, a hanging model would block the agent for ever. */
+    @Test
+    void rejectsMissingTimeout() {
+        assertThatThrownBy(() -> new AgentProperties.Ai("http://localhost", "chat", "embedding", 0, null))
+                .hasMessageContaining("agent.ai.timeout");
     }
 
     @EnableConfigurationProperties(AgentProperties.class)

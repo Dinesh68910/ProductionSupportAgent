@@ -1,5 +1,6 @@
 package com.learning.supportagent.agent;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -20,8 +21,10 @@ public record AgentProperties(Ai ai, Search search) {
      * @param chatModel      model that writes text
      * @param embeddingModel model that turns text into numbers
      * @param temperature    randomness of the answers; 0 is the steadiest
+     * @param timeout        longest time to wait for an answer
      */
-    public record Ai(String baseUrl, String chatModel, String embeddingModel, double temperature) {
+    public record Ai(String baseUrl, String chatModel, String embeddingModel, double temperature,
+                     Duration timeout) {
 
         /** Checks the values; Spring calls this when it creates the record. */
         public Ai {
@@ -30,6 +33,9 @@ public record AgentProperties(Ai ai, Search search) {
             requireText(embeddingModel, "agent.ai.embedding-model");
             if (!(temperature >= 0 && temperature <= 2)) {
                 throw new IllegalArgumentException("agent.ai.temperature must be between 0 and 2");
+            }
+            if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+                throw new IllegalArgumentException("agent.ai.timeout must be longer than 0");
             }
         }
 

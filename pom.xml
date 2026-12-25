@@ -20,6 +20,10 @@
     <properties>
         <!-- The oldest Java the code supports. It also runs on newer versions. -->
         <java.version>17</java.version>
+        <langchain4j.version>1.25.0</langchain4j.version>
+        <!-- LangChain4j is built with this version; Spring Boot would choose an older one.
+             Spring itself uses Jackson 3, which is separate. -->
+        <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
     </properties>
 
     <dependencies>
@@ -82,6 +86,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- LangChain4j talks to the AI models in Ollama. Its version comes from the BOM below. -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-ollama</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
@@ -115,6 +125,14 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- Gives us matching versions of the LangChain4j libraries. -->
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-bom</artifactId>
+                <version>${langchain4j.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <!-- Makes the temporary test database the same version as the installed one. -->
             <dependency>
                 <groupId>io.zonky.test.postgres</groupId>

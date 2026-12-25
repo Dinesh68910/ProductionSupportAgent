@@ -37,6 +37,7 @@ agent:
     chat-model: ${CHAT_MODEL:qwen2.5:3b}
     embedding-model: ${EMBEDDING_MODEL:nomic-embed-text}
     temperature: 0.0       # 0 = steady answers, higher = more variety
+    timeout: 120s          # give up waiting for an answer; loading the model also takes time
   search:
     max-results: 5         # how many similar tickets to return (top-K)
     min-score: 0.7         # starting guess; tuned with real results in Task 8

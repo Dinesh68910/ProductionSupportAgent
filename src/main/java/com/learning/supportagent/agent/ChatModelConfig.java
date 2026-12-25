@@ -1,0 +1,29 @@
+package com.learning.supportagent.agent;
+
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.ollama.OllamaChatModel;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Connects the application to the chat model in Ollama. */
+@Configuration
+public class ChatModelConfig {
+
+    /**
+     * Creates the connection. Nothing is sent yet, so the app also starts when Ollama is off.
+     *
+     * <p>The rest of our code only sees the interface {@link ChatModel}. Another model, or another
+     * company's AI, therefore needs a change only here.
+     */
+    @Bean
+    ChatModel chatModel(AgentProperties properties) {
+        AgentProperties.Ai ai = properties.ai();
+        return OllamaChatModel.builder()
+                .baseUrl(ai.baseUrl())
+                .modelName(ai.chatModel())
+                .temperature(ai.temperature())
+                .timeout(ai.timeout())
+                .maxRetries(0) // one try only; step 7.5 decides when to try again
+                .build();
+    }
+}
