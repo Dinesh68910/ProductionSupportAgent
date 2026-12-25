@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Support tickets</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="top-bar">
+    <strong>Support tickets</strong>
+    <form method="post" th:action="@{/logout}">
+        <span th:text="${name}">Name</span>
+        <button type="submit" class="secondary">Log out</button>
+    </form>
+</header>
+<main class="content">
+    <h1>Welcome, <span th:text="${name}">Name</span></h1>
+    <p>You are logged in. The ticket list comes in step 6.2.</p>
+</main>
+</body>
+</html>

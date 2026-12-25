@@ -58,3 +58,14 @@ reply:
   enabled: ${REPLY_ENABLED:true}   # false = create tickets without sending any email
   max-per-hour: 5                  # per person; stops endless answers between two programs
   sender-name: Support Team        # shown as the sender, and at the end of the email
+
+# The people who can log in, read by AdminProperties and created at the first start.
+# ":" without a value means: empty if the variable is not set. The app then starts without that login.
+admin:
+  users:
+    - name: Dinesh
+      email: ${ADMIN_DINESH_EMAIL:}
+      password: ${ADMIN_DINESH_PASSWORD:}
+    - name: Roja
+      email: ${ADMIN_ROJA_EMAIL:}
+      password: ${ADMIN_ROJA_PASSWORD:}
