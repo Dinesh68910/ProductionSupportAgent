@@ -1,0 +1,5 @@
+Analyze this support email.
+
+Subject: {{subject}}
+
+{{body}}

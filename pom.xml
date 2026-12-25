@@ -86,7 +86,12 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- LangChain4j talks to the AI models in Ollama. Its version comes from the BOM below. -->
+        <!-- LangChain4j: AI Services, and the connection to the models in Ollama.
+             The versions come from the BOM below. -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+        </dependency>
         <dependency>
             <groupId>dev.langchain4j</groupId>
             <artifactId>langchain4j-ollama</artifactId>

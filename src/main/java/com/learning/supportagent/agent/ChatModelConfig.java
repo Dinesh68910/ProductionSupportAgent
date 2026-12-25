@@ -2,10 +2,11 @@ package com.learning.supportagent.agent;
 
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
+import dev.langchain4j.service.AiServices;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Connects the application to the chat model in Ollama. */
+/** Connects the application to the chat model in Ollama, and creates the AI Services that use it. */
 @Configuration
 public class ChatModelConfig {
 
@@ -25,5 +26,11 @@ public class ChatModelConfig {
                 .timeout(ai.timeout())
                 .maxRetries(0) // one try only; step 7.5 decides when to try again
                 .build();
+    }
+
+    /** Lets LangChain4j write the class behind {@link EmailAnalyst}. It keeps no memory between calls. */
+    @Bean
+    EmailAnalyst emailAnalyst(ChatModel model) {
+        return AiServices.create(EmailAnalyst.class, model);
     }
 }

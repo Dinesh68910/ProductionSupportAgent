@@ -3,8 +3,8 @@
 | Step | Status |
 |---|---|
 | 7.1 "Hello LLM": one simple call from Java | Done |
-| 7.2 AI Service with system and user prompts | Next |
-| 7.3 Structured output: category, urgency, error, summary | |
+| 7.2 AI Service with system and user prompts | Done |
+| 7.3 Structured output: category, urgency, error, summary | Next |
 | 7.4 Protection against prompt injection | |
 | 7.5 Retry, and manual review if the AI fails | |
 | 7.6 Check against 10 labelled emails | |
@@ -107,7 +107,7 @@ A *token* is a piece of a word. Tokens in is what the model reads; tokens out is
 Why 44 tokens for one short question? Ollama added a hidden text, because we sent no instructions:
 `You are Qwen, created by Alibaba Cloud. You are a helpful assistant.` That is the default *system prompt* of
 this model. With a system prompt of our own the default disappears: with only "Hi" there, it was 29 tokens.
-In step 7.2 we write our own.
+Step 7.2 does that.
 **In the code:** `response.tokenUsage()`
 
 ### 3. Cold start
@@ -139,7 +139,7 @@ A few separate tests use the real model. Its quality is measured in step 7.6.
 
 ## Limits
 
-- `HelloModel` is only for learning. From step 7.2 on, an AI Service takes its place.
+- `HelloModel` is only for learning and for your own questions. The agent uses the AI Service from step 7.2.
 - The answer comes in one piece at the end, not word by word. Emails do not need more.
 
 ## Try it yourself
@@ -155,3 +155,157 @@ A few separate tests use the real model. Its quality is measured in step 7.6.
 3. **Why were there more tokens in than we wrote?** The default system prompt of the model is added.
 4. **Can we trust an answer that sounds certain?** No. Invented answers sound the same as right ones.
 5. **Why do most tests use a fake model?** They are fast, need no Ollama, and always give the same result.
+
+---
+
+# Step 7.2: AI Service with system and user prompts
+
+## Goal
+
+The model gets our instructions and one email, and describes the problem in four lines. The result is still
+plain text, and tickets do not use it yet.
+
+## Run it
+
+```powershell
+# The standard email
+.\mvnw.cmd test "-Dtest=RealModelTests#analyzesEmail" "-Dollama=true"
+
+# Your own email
+.\mvnw.cmd test "-Dtest=RealModelTests#analyzesEmail" "-Dollama=true" "-Dsubject=Cannot log in" "-Dbody=I only see Invalid credentials."
+```
+
+Real result for "The payment page shows error 502 since 10:15. Customers cannot pay.":
+
+```text
+Category: Server Error
+Urgency: high
+Error: 502
+Summary: Customers cannot pay due to a 502 server error on the payment page.
+```
+
+## Flow
+
+```text
+At startup
+  ChatModelConfig.emailAnalyst() --> AiServices.create() --> LangChain4j writes the class for EmailAnalyst
+
+For each email
+  RealModelTests --> EmailAnalyst.analyze(subject, body)
+    --> system prompt: analyze-email-system.txt            our instructions
+    --> user prompt:   analyze-email-user.txt              {{subject}} and {{body}} are filled in
+    --> ChatModel.chat() --> Ollama --> qwen2.5:3b
+  <-- the answer as a String
+```
+
+## Classes and methods
+
+| Class or file | Job |
+|---|---|
+| `EmailAnalyst` | The AI Service: an interface without code of our own |
+| `ChatModelConfig` | Now also creates the AI Service |
+| `prompts/analyze-email-system.txt` | Who the model is, what to answer, and the rules |
+| `prompts/analyze-email-user.txt` | The place for the email |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `EmailAnalyst.analyze` | Describes an email | Subject, body | Text with four lines | `RealModelTests` | Ollama off, too slow |
+| `ChatModelConfig.emailAnalyst` | Creates the service | `ChatModel` | `EmailAnalyst` | Spring at startup | A prompt file is missing |
+
+Tests:
+
+| Test class | Proves |
+|---|---|
+| `EmailAnalystTests` (fake model) | Instructions and email are sent separately, nothing is remembered, special characters are safe |
+| `RealModelTests.analyzesEmail` | The real model answers with the four lines |
+
+## Decisions worth knowing
+
+1. **Prompts are in text files, not in Java.** They change often, and are easier to read and compare there.
+   They are part of the program, so they are committed like code.
+2. **The interface says what we want, not how.** The rest of the code calls `analyze(subject, body)` and does
+   not know that a model is behind it. Tests can replace it easily.
+3. **No memory.** LangChain4j can add earlier messages to each call. We do not want that: details of one
+   customer's email must not appear in the analysis of another.
+
+## AI topics covered
+
+### 1. System prompt and user prompt
+
+| | System prompt | User prompt |
+|---|---|---|
+| Contains | Our instructions | The data: one email |
+| Changes | Never, until we edit the file | With every email |
+| Written by | Us | A stranger |
+
+We sent the same email with and without the system prompt. Without it, the model did not analyze the email.
+It wrote a new one:
+
+```text
+Hello team,
+I hope this email finds you well. I am writing to inform you that the payment page has been
+experiencing issues since 10:15 AM. ...
+```
+
+**In the code:** `@SystemMessage` and `@UserMessage` in `EmailAnalyst`
+
+### 2. What makes a prompt work
+
+| Part | In our prompt |
+|---|---|
+| Role | "You are an engineer in a production support team" |
+| Task | "write a short analysis for your colleagues" |
+| Format | "exactly these four lines and nothing else" |
+| Meaning of the words | When urgency is high, medium or low |
+| A way out | "If the email contains no error code or message, write Error: none" |
+
+The way out matters. Without it, a model tends to invent an error, because it was asked for one.
+Writing and improving prompts like this is called *prompt engineering*.
+**In the code:** `prompts/analyze-email-system.txt`
+
+### 3. Prompt template
+The user prompt has holes, `{{subject}}` and `{{body}}`, which LangChain4j fills for each email. It fills them
+only once: an email that itself contains `{{subject}}` stays as it is.
+**In the code:** `@V("subject")`, and the test `doesNotFillPlaceholdersInsideEmail`
+
+### 4. AI Service
+An AI Service is a Java interface with a model behind it, like a Spring Data repository with a database behind it.
+
+| | Spring Data repository | AI Service |
+|---|---|---|
+| We write | Interface and method names | Interface and prompts |
+| The library writes | SQL and mapping | Messages and the call |
+| Same input, same result? | Yes | Not always |
+
+**In the code:** `AiServices.create(EmailAnalyst.class, model)`
+
+### 5. A prompt asks; it does not guarantee
+Two real answers that are not right:
+
+| Email | Answer | Problem |
+|---|---|---|
+| "I only see Invalid credentials" | `Error: none` | The message is in the email, and even in the model's own summary |
+| "Thank you for your help last week" | `Summary: Customer is asking for help ...` | The person asked for nothing |
+
+A small model follows most instructions, not all. Better prompts and examples help, and step 7.6 measures how
+often the answers are right. The final decision stays with a person.
+
+## Limits
+
+- The result is text. Java cannot use "Urgency: high" safely, and the model chooses its own category names,
+  such as `Server Error` or `Inquiry`. Step 7.3 solves both.
+- An email could contain orders to the model. Step 7.4 deals with that.
+- The context window holds 4096 tokens. Ollama cuts longer input without telling us, so long emails need a limit too (step 7.4).
+
+## Try it yourself
+
+1. In `analyze-email-system.txt`, change "in one sentence" to "in at most five words". Run it again. No Java changes.
+2. Remove the sentence about `Error: none`, and analyze an email without an error. Does the model invent one? Put it back.
+3. Add `"-Dbody=Die Zahlungsseite zeigt Fehler 502"`. In which language does the model answer?
+
+## Check yourself
+
+1. **What belongs in the system prompt, and what in the user prompt?** Our instructions, and the data of this one call.
+2. **Who writes the class for `EmailAnalyst`?** LangChain4j, at startup.
+3. **Why does the service have no memory?** Emails of different people must not mix.
+4. **The prompt says "exactly these four lines". Can Java rely on it?** No. It is a request, not a guarantee.
