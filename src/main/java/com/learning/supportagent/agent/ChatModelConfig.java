@@ -1,5 +1,6 @@
 package com.learning.supportagent.agent;
 
+import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.service.AiServices;
@@ -25,6 +26,8 @@ public class ChatModelConfig {
                 .temperature(ai.temperature())
                 .timeout(ai.timeout())
                 .maxRetries(0) // one try only; step 7.5 decides when to try again
+                // Send the fields of our record along, so Ollama allows only answers that fit.
+                .supportedCapabilities(Capability.RESPONSE_FORMAT_JSON_SCHEMA)
                 .build();
     }
 

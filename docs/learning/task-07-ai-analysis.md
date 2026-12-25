@@ -4,8 +4,8 @@
 |---|---|
 | 7.1 "Hello LLM": one simple call from Java | Done |
 | 7.2 AI Service with system and user prompts | Done |
-| 7.3 Structured output: category, urgency, error, summary | Next |
-| 7.4 Protection against prompt injection | |
+| 7.3 Structured output: category, urgency, error, summary | Done |
+| 7.4 Protection against prompt injection | Next |
 | 7.5 Retry, and manual review if the AI fails | |
 | 7.6 Check against 10 labelled emails | |
 
@@ -160,6 +160,8 @@ A few separate tests use the real model. Its quality is measured in step 7.6.
 
 # Step 7.2: AI Service with system and user prompts
 
+> Step 7.3 changed the prompt and the result type. This part describes the version of 7.2.
+
 ## Goal
 
 The model gets our instructions and one email, and describes the problem in four lines. The result is still
@@ -300,7 +302,7 @@ often the answers are right. The final decision stays with a person.
 ## Try it yourself
 
 1. In `analyze-email-system.txt`, change "in one sentence" to "in at most five words". Run it again. No Java changes.
-2. Remove the sentence about `Error: none`, and analyze an email without an error. Does the model invent one? Put it back.
+2. Remove the sentence about "none", and analyze an email without an error. Does the model invent one? Put it back.
 3. Add `"-Dbody=Die Zahlungsseite zeigt Fehler 502"`. In which language does the model answer?
 
 ## Check yourself
@@ -309,3 +311,155 @@ often the answers are right. The final decision stays with a person.
 2. **Who writes the class for `EmailAnalyst`?** LangChain4j, at startup.
 3. **Why does the service have no memory?** Emails of different people must not mix.
 4. **The prompt says "exactly these four lines". Can Java rely on it?** No. It is a request, not a guarantee.
+
+---
+
+# Step 7.3: Structured output
+
+## Goal
+
+The model's answer becomes a Java object, `TicketAnalysis`, with a fixed set of categories and urgency levels.
+
+## Run it
+
+```powershell
+.\mvnw.cmd test "-Dtest=RealModelTests#analyzesEmail" "-Dollama=true"
+```
+
+Real result:
+
+```text
+Category: OUTAGE
+Urgency:  HIGH
+Error:    502
+Summary:  The payment page is down, causing customers to be unable to make payments.
+```
+
+It looks like step 7.2, but these are now Java values: `analysis.urgency() == Urgency.HIGH`.
+
+## Flow
+
+```text
+EmailAnalyst.analyze(subject, body)
+  --> LangChain4j reads the fields of TicketAnalysis and makes a JSON schema
+  --> request to Ollama: system prompt + user prompt + schema ("format")
+  --> qwen2.5:3b writes JSON; Ollama allows only tokens that fit the schema
+        {"category":"OUTAGE","urgency":"HIGH","error":"502","summary":"..."}
+  --> LangChain4j creates the record
+        TicketAnalysis checks the values
+          |-- complete     --> TicketAnalysis
+          |-- not complete --> OutputParsingException
+```
+
+## The fixed values
+
+| Category | Meaning |
+|---|---|
+| `OUTAGE` | A system or page is down, very slow, or shows a server error |
+| `ACCESS` | Login, password or permission |
+| `DATA` | Data or a report is missing, empty or wrong |
+| `BUG` | One function does not work |
+| `QUESTION` | How do I ...? Nothing is broken |
+| `OTHER` | Everything else |
+
+| Urgency | Meaning |
+|---|---|
+| `HIGH` | Customers or many users cannot work |
+| `MEDIUM` | One person cannot work, or a function is broken |
+| `LOW` | A question, or everybody can still work |
+
+Your document names no categories; these are a proposal. In Task 9 each category leads to a team.
+To change one, change the enum **and** the system prompt. A test fails if you forget the prompt.
+
+## Classes and methods
+
+| Class | Job |
+|---|---|
+| `TicketAnalysis` | The result; also defines what the model must answer |
+| `Category`, `Urgency` | The allowed values |
+| `EmailAnalyst` | Now returns `TicketAnalysis` instead of `String` |
+| `ChatModelConfig` | Now sends the schema to Ollama |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `TicketAnalysis` constructor | Checks and cleans the values | The four values | The record | LangChain4j | A missing value: exception |
+| `EmailAnalyst.analyze` | Analyzes an email | Subject, body | `TicketAnalysis` | `RealModelTests` | The answer does not fit: `OutputParsingException` |
+
+Tests:
+
+| Test class | Proves |
+|---|---|
+| `EmailAnalystTests` | JSON becomes a record, five kinds of bad answers are refused, the prompt explains every value |
+| `ChatModelConfigTests.sendsFieldsOfTheRecord` | Ollama gets the fields, the allowed values, and that all fields are required |
+
+## Decisions worth knowing
+
+1. **Enums, not text.** The compiler knows all values, so a wrong name in our own code cannot be missed.
+2. **All four fields are required.** The first version of this step sent `"required":[]`, so the model could have
+   left out the category. A test found it. `@JsonProperty(required = true)` fixed it.
+3. **The record checks itself.** Whoever gets a `TicketAnalysis` knows that it is complete.
+4. **"none" in the prompt, empty text in Java.** See topic 3 below.
+
+## AI topics covered
+
+### 1. Structured output
+Without it, the model writes for people. With it, the model writes for a program.
+
+| | Step 7.2 | Step 7.3 |
+|---|---|---|
+| Result | Text | `TicketAnalysis` |
+| Category | `Server Error`, `Inquiry`, anything | One of six values |
+| Use in Java | Search in text and hope | `switch (analysis.category())` |
+
+**In the code:** the return type of `EmailAnalyst.analyze`
+
+### 2. JSON schema and constrained decoding
+A *JSON schema* describes which fields and values are allowed. Ollama uses it while the model writes: at each
+step, tokens that do not fit are not available. After `"category":"` only the start of our six words is possible.
+This is called *constrained decoding*. It is stronger than a request in the prompt.
+
+But the schema does not explain anything. The model sees the meaning of `BUG` only in our prompt. So we need both:
+
+| | Decides |
+|---|---|
+| Schema | What the model **can** write |
+| Prompt | What the model **should** choose |
+
+**In the code:** `RESPONSE_FORMAT_JSON_SCHEMA` in `ChatModelConfig`, and `TicketAnalysis`
+
+### 3. Small words in a prompt matter
+We tried two versions of one sentence with six emails:
+
+| Prompt for `error` | "shows error 502" | "Invalid credentials" |
+|---|---|---|
+| Use `""` if the email contains none | empty (wrong) | empty (wrong) |
+| Use `"none"` if the email contains none | `502` | `Invalid credentials` |
+
+Nobody can know this in advance. You try it with real examples, and compare. We also tested the order of the
+fields; it made no difference here.
+**In the code:** `prompts/analyze-email-system.txt`
+
+### 4. Right form does not mean right content
+"Thank you for your help last week" still becomes `QUESTION`, with the summary "The sender is requesting help".
+The JSON is perfect, and the content is wrong. A schema cannot see that. Step 7.6 measures how often it happens.
+
+## Limits
+
+- The answer can still be cut off, for example if it is too long. Then we get an exception; step 7.5 handles it.
+- The tickets do not store the analysis yet. That comes with step 7.5.
+- Texts such as `error` and `summary` are free. The schema cannot check that they are true.
+
+## Try it yourself
+
+1. Add the category `NETWORK` to `Category` only, and run `EmailAnalystTests`. Which test fails, and why?
+   Undo it afterwards.
+2. Analyze an email in another language: `"-Dbody=Die Zahlungsseite zeigt Fehler 502"`. The category is still one of the six.
+3. Send an email with two problems. Which one does the model choose?
+
+## Check yourself
+
+1. **What is the difference between the schema and the prompt?** The schema limits what can be written; the prompt explains what to choose.
+2. **Can the model answer with the category `SERVER`?** Ollama does not allow it. If it came anyway, LangChain4j would throw an exception.
+3. **Valid JSON came back. Is the analysis right?** Only its form is right.
+4. **Why does `TicketAnalysis` check its values, although Ollama already does?** Another model or a cut-off answer
+   may not follow the schema.

@@ -24,7 +24,7 @@ class RealModelTests {
     @Autowired
     private EmailAnalyst analyst;
 
-    /** Analyzes one email. Only the format is checked here; step 7.6 measures how good the answers are. */
+    /** Analyzes one email. The record already checks the form of the answer; step 7.6 measures how good the answers are. */
     @Test
     void analyzesEmail() {
         String subject = System.getProperty("subject", "Payment page down");
@@ -37,10 +37,11 @@ class RealModelTests {
                 Regards,
                 Meena""");
 
-        String analysis = analyst.analyze(subject, body);
+        TicketAnalysis analysis = analyst.analyze(subject, body);
 
-        System.out.printf("Email: %s%n%s%n%nAnalysis:%n%s%n", subject, body, analysis);
-        assertThat(analysis).contains("Category:", "Urgency:", "Error:", "Summary:");
+        System.out.printf("Email: %s%n%s%n%nCategory: %s%nUrgency:  %s%nError:    %s%nSummary:  %s%n",
+                subject, body, analysis.category(), analysis.urgency(), analysis.error(), analysis.summary());
+        assertThat(analysis.summary()).isNotBlank();
     }
 
     /** Asks the same question twice. The first call can be slower, because Ollama loads the model. */
