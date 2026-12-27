@@ -29,15 +29,20 @@
     <div class="table-box" th:unless="${tickets.isEmpty()}">
         <table>
             <thead>
-            <tr><th>Number</th><th>Subject</th><th>Sender</th><th>Status</th><th>Assigned to</th><th>Created</th></tr>
+            <tr><th>Number</th><th>Subject</th><th>Sender</th><th>Status</th><th>AI analysis</th><th>Assigned to</th><th>Created</th></tr>
             </thead>
             <tbody>
-            <tr th:each="ticket : ${tickets}">
+            <tr th:each="ticket : ${tickets}" th:with="analysis=${analyses.get(ticket.id)}">
                 <td class="short"><a th:href="@{/tickets/{id}(id=${ticket.id})}" th:text="${ticket.number}">TKT-1001</a></td>
                 <td class="subject" th:text="${ticket.subject.isBlank()} ? '(no subject)' : ${ticket.subject}">Subject</td>
                 <td th:text="${ticket.sender}">Sender</td>
                 <td class="short"><span class="status" th:classappend="${ticket.status.name()}"
                                         th:text="${ticket.status.label}">New</span></td>
+                <td class="short" th:switch="${analysis?.state?.name()}">
+                    <span th:case="'DONE'" th:text="|${analysis.category}, ${analysis.urgency}|">OUTAGE, HIGH</span>
+                    <span th:case="'MANUAL_REVIEW'" class="status MANUAL_REVIEW">Manual review</span>
+                    <span th:case="*">Waiting</span>
+                </td>
                 <td th:text="${ticket.assignee?.name} ?: 'Nobody'">Nobody</td>
                 <td class="short" th:text="${#temporals.format(ticket.createdAt, 'dd MMM yyyy, HH:mm')}">Date</td>
             </tr>

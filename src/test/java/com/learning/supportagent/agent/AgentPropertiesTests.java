@@ -25,6 +25,7 @@ class AgentPropertiesTests {
             assertThat(properties.ai().temperature()).isZero();
             assertThat(properties.ai().timeout()).isEqualTo(Duration.ofMinutes(2));
             assertThat(properties.ai().embeddingModel()).isEqualTo("nomic-embed-text");
+            assertThat(properties.analysis()).isEqualTo(new AgentProperties.Analysis(3, Duration.ofMinutes(1)));
             assertThat(properties.search().maxResults()).isEqualTo(5);
         });
     }
@@ -41,6 +42,12 @@ class AgentPropertiesTests {
     void rejectsScoreAboveOne() {
         assertThatThrownBy(() -> new AgentProperties.Search(5, 1.5))
                 .hasMessageContaining("agent.search.min-score");
+    }
+
+    @Test
+    void rejectsZeroTries() {
+        assertThatThrownBy(() -> new AgentProperties.Analysis(0, Duration.ofMinutes(1)))
+                .hasMessageContaining("agent.analysis.max-tries");
     }
 
     /** Without a time limit, a hanging model would block the agent for ever. */

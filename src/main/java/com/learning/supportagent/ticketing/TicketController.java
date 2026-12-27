@@ -1,5 +1,6 @@
 package com.learning.supportagent.ticketing;
 
+import com.learning.supportagent.ticketing.analysis.AnalysisService;
 import com.learning.supportagent.ticketing.login.AppUserRepository;
 import java.util.List;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -23,9 +24,12 @@ public class TicketController {
 
     private final AppUserRepository users;
 
-    public TicketController(TicketService service, AppUserRepository users) {
+    private final AnalysisService analyses;
+
+    public TicketController(TicketService service, AppUserRepository users, AnalysisService analyses) {
         this.service = service;
         this.users = users;
+        this.analyses = analyses;
     }
 
     /**
@@ -45,13 +49,14 @@ public class TicketController {
                 ? new PageImpl<>(service.findByNumber(number).map(List::of).orElse(List.of()))
                 : service.list(status, page);
         model.addAttribute("tickets", tickets);
+        model.addAttribute("analyses", analyses.ofAll(tickets.getContent()));
         model.addAttribute("statuses", TicketStatus.values());
         model.addAttribute("status", searching ? null : status);
         model.addAttribute("number", number.strip());
         return "tickets";
     }
 
-    /** Shows one ticket with its emails and the form to work on it. */
+    /** Shows one ticket with its emails, the AI analysis and the form to work on it. */
     @GetMapping("/tickets/{id}")
     String details(@PathVariable long id, Model model) {
         Ticket ticket = existing(id);
@@ -86,6 +91,7 @@ public class TicketController {
     private String detailsPage(Ticket ticket, TicketForm form, String error, Model model) {
         model.addAttribute("ticket", ticket);
         model.addAttribute("messages", service.followUpsOf(ticket));
+        model.addAttribute("analysis", analyses.of(ticket).orElse(null));
         model.addAttribute("form", form);
         model.addAttribute("error", error);
         model.addAttribute("statuses", TicketStatus.values());

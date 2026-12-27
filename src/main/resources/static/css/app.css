@@ -44,6 +44,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .status.NEW { color: #1e40af; background: #dbeafe; }
 .status.IN_PROGRESS { color: #92400e; background: #fef3c7; }
 .status.RESOLVED { color: #166534; background: #dcfce7; }
+.status.MANUAL_REVIEW { color: #991b1b; background: #fee2e2; }
 .pages { display: flex; justify-content: center; gap: 16px; margin-top: 16px; }
 
 /* Ticket details */
@@ -56,6 +57,12 @@ tbody tr:last-child td { border-bottom: 0; }
 .email-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .work label:first-of-type { margin-top: 0; }
 .help { margin: 4px 0 16px; }
+.analysis { margin-bottom: 12px; }
+.analysis h2 { margin: 0 0 8px; font-size: 16px; }
+.analysis p { margin: 4px 0 0; }
+.analysis dl { margin: 0 0 8px; }
+.analysis dt { font-size: 13px; color: #4b5563; }
+.analysis dd { margin: 0 0 8px; overflow-wrap: anywhere; }
 select, textarea { width: 100%; padding: 9px 10px; font: inherit; color: inherit; background: #fff; border: 1px solid #6b7280; border-radius: 4px; }
 textarea { resize: vertical; }
 select:focus-visible, textarea:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }

@@ -32,6 +32,27 @@
             </article>
         </section>
 
+        <div>
+        <section class="work analysis" aria-labelledby="analysis-title"
+                 th:with="state=${analysis == null ? 'WAITING' : analysis.state.name()}">
+            <h2 id="analysis-title">AI analysis</h2>
+            <p class="help" th:if="${state == 'WAITING'}"
+               th:text="${analysis == null} ? 'Waiting for the AI.' : 'The AI did not answer. It will be tried again.'">Waiting</p>
+            <th:block th:if="${state == 'MANUAL_REVIEW'}">
+                <p><span class="status MANUAL_REVIEW">Manual review</span></p>
+                <p class="help"><span th:text="${analysis.reason}">Reason</span> Please read the email yourself.</p>
+            </th:block>
+            <th:block th:if="${state == 'DONE'}">
+                <dl>
+                    <dt>Category</dt><dd th:text="${analysis.category}">OUTAGE</dd>
+                    <dt>Urgency</dt><dd th:text="${analysis.urgency}">HIGH</dd>
+                    <dt>Error</dt><dd th:text="${analysis.error.isEmpty()} ? 'None' : ${analysis.error}">502</dd>
+                    <dt>Summary</dt><dd th:text="${analysis.summary}">Summary</dd>
+                </dl>
+                <p class="help">Written by AI. It can be wrong.</p>
+            </th:block>
+        </section>
+
         <form class="work" method="post" th:action="@{/tickets/{id}(id=${ticket.id})}">
             <input type="hidden" name="version" th:value="${form.version}">
             <label for="status">Status</label>
@@ -51,6 +72,7 @@
             <p id="solution-help" class="help">Required when the status is Resolved.</p>
             <button type="submit">Save</button>
         </form>
+        </div>
     </div>
 </main>
 </body>

@@ -23,6 +23,11 @@ spring:
       ddl-auto: validate   # Flyway creates the tables; Hibernate only checks that they match
     open-in-view: false    # database work ends before a page is drawn
 
+  task:
+    scheduling:
+      pool:
+        size: 2            # one thread for reading emails, one for the AI; with 1, a slow AI stops the emails
+
 server:
   # Accept connections from this laptop only, not from the network.
   address: localhost
@@ -38,6 +43,11 @@ agent:
     embedding-model: ${EMBEDDING_MODEL:nomic-embed-text}
     temperature: 0.0       # 0 = steady answers, higher = more variety
     timeout: 120s          # give up waiting for an answer; loading the model also takes time
+  analysis:                # analyzing new tickets in the background
+    enabled: true          # false = tickets are created, but the AI does not look at them
+    check-interval: 5s     # pause between two tickets
+    max-tries: 3           # after this many failures, a person must read the email
+    retry-delay: 1m        # pause before the same ticket is tried again
   search:
     max-results: 5         # how many similar tickets to return (top-K)
     min-score: 0.7         # starting guess; tuned with real results in Task 8

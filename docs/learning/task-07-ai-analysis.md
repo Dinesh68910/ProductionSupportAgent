@@ -6,8 +6,8 @@
 | 7.2 AI Service with system and user prompts | Done |
 | 7.3 Structured output: category, urgency, error, summary | Done |
 | 7.4 Protection against prompt injection | Done |
-| 7.5 Retry, and manual review if the AI fails | Next |
-| 7.6 Check against 10 labelled emails | |
+| 7.5 Analyze real tickets; retry, and manual review if the AI fails | Done |
+| 7.6 Check against 10 labelled emails | Next |
 
 ---
 
@@ -446,7 +446,7 @@ The JSON is perfect, and the content is wrong. A schema cannot see that. Step 7.
 ## Limits
 
 - The answer can still be cut off, for example if it is too long. Then we get an exception; step 7.5 handles it.
-- The tickets do not store the analysis yet. That comes with step 7.5.
+- The tickets do not store the analysis yet. Step 7.5 adds that.
 - Texts such as `error` and `summary` are free. The schema cannot check that they are true.
 
 ## Try it yourself
@@ -608,3 +608,162 @@ limit protects better than any prompt, and it stays important when the agent get
 2. **Why must the check never refuse an email?** It also flags some normal ones.
 3. **Why do our tests contain attacks that are *not* noticed?** To show honestly what the check cannot do.
 4. **What protects us if all checks fail?** The model can only choose a category and urgency and write a text, and a person decides.
+
+---
+
+# Step 7.5: Analyze real tickets
+
+## Goal
+
+The running app now uses the AI. Every ticket is analyzed in the background, and the result is shown on the pages.
+If the AI fails, or the email looks harmful, the ticket is marked for **manual review**. Older tickets are analyzed too.
+
+## Run it
+
+1. Start Ollama, then the app: `.\mvnw.cmd spring-boot:run`
+2. Send one of the emails in `docs/sample-insurance-emails.txt`.
+3. Open http://localhost:8080/tickets and press F5 after a while. The column "AI analysis" changes from "Waiting".
+
+Real result with six of the sample emails:
+
+| Email | AI | Expected | |
+|---|---|---|---|
+| Customers cannot pay premium online | OUTAGE, HIGH | OUTAGE, HIGH | Right |
+| Agent account locked | ACCESS, **HIGH** | ACCESS, MEDIUM | Urgency too high |
+| Policy document download not working | **DATA**, MEDIUM | BUG, MEDIUM | Wrong category |
+| Daily claims report is empty | DATA, MEDIUM | DATA, MEDIUM | Right |
+| How to add a nominee to a life policy? | QUESTION, LOW | QUESTION, LOW | Right |
+| Claim submission fails (harmful email) | Manual review | Manual review | Right |
+
+With Ollama unreachable, a ticket was tried 3 times and then marked for manual review.
+
+## Flow
+
+```text
+Timer 1, every 30 seconds                      Timer 2, 5 seconds after the last ticket
+  read emails                                    AnalysisJob.analyzeNextTicket()
+  create ticket  ----> table "tickets" ---->       AnalysisService.analyzeNext()
+  send reply                                         findWaitingTickets(): the oldest one
+                                                     EmailAnalyzer.analyze()   (step 7.4)
+                                                       |-- answer -------> DONE
+                                                       |-- harmful ------> MANUAL_REVIEW
+                                                       |-- exception ----> failures + 1
+                                                             1 or 2: WAITING, again after 1 minute
+                                                             3:      MANUAL_REVIEW
+                                                     save in table "ticket_analyses"
+
+Browser --> TicketController --> AnalysisService.of() / ofAll() --> page
+```
+
+The two sides do not call each other. The database table is the "to-do list" between them.
+
+## Classes and methods
+
+New package `ticketing.analysis`:
+
+| Class | Job |
+|---|---|
+| `AnalysisJob` | The timer |
+| `AnalysisService` | Asks the AI, saves the result, decides about retry and manual review |
+| `SavedAnalysis` | One row of `ticket_analyses` |
+| `AnalysisState` | `WAITING`, `DONE`, `MANUAL_REVIEW` |
+| `SavedAnalysisRepository` | Saves analyses; finds waiting tickets |
+| `V5__create_ticket_analyses.sql` | The new table |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `AnalysisJob.analyzeNextTicket` | Starts one analysis | - | - | Spring's timer | Is logged; the timer goes on |
+| `AnalysisService.analyzeNext` | Analyzes the oldest waiting ticket | - | - | `AnalysisJob` | Only the database; AI errors are handled |
+| `AnalysisService.analyze` (private) | One try, then save | Ticket | - | `analyzeNext` | Nothing from the AI |
+| `AnalysisService.saveFailure` (private) | Another try, or manual review | Ticket, error | - | `analyze` | Database |
+| `AnalysisService.of` / `ofAll` | Reads analyses for the pages | Ticket(s) | Analysis, or map by ticket id | `TicketController` | Database |
+| `SavedAnalysis.done` / `tryAgainAt` / `needsPerson` | Changes the state | Answer / time / reason | - | `AnalysisService` | Nothing |
+| `SavedAnalysisRepository.findWaitingTickets` | The to-do list | Time, limit | Tickets | `analyzeNext` | Database |
+
+Settings in `application.yml`:
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `agent.analysis.enabled` | true | false = no AI, tickets work as before |
+| `agent.analysis.check-interval` | 5s | Pause between two tickets |
+| `agent.analysis.max-tries` | 3 | Then a person takes over |
+| `agent.analysis.retry-delay` | 1m | Pause before the next try |
+| `spring.task.scheduling.pool.size` | 2 | Two timer threads |
+
+Tests:
+
+| Test class | Proves |
+|---|---|
+| `AnalysisServiceTests` | Success, retry, giving up, harmful email, other tickets not blocked |
+| `EmailToTicketTests` | Emails become tickets and get replies while the AI hangs |
+| `TicketControllerTests` | The pages show waiting, result and manual review |
+| `AgentPropertiesTests` | The new settings are read and checked |
+
+## Decisions worth knowing
+
+1. **A separate table.** `tickets` has a version check (step 6.3). If the AI saved into the same row while you
+   edit the ticket, your own save would be refused.
+2. **No row means "waiting".** So older tickets are found without extra work, and a restart loses nothing.
+3. **Two timer threads.** Spring uses one thread for all timers by default. Then a slow model would also stop the
+   emails. We tried it: with size 1, `EmailToTicketTests` fails.
+4. **One ticket at a time.** The graphics card can only do one well. Two at once would both be slower.
+5. **No `@Transactional` around the call.** Otherwise a database connection would be blocked while the model works.
+6. **A harmful email is not retried.** The Java check gives the same result every time.
+
+## AI topics covered
+
+### 1. Slow calls run in the background
+A database answers in milliseconds, a model in seconds. Nobody should wait for that in a web page or in the email
+check. Real times here: about 7 seconds per ticket. The first one took **90 seconds**, because Ollama had to load
+the model from disk.
+**In the code:** `AnalysisJob`
+
+### 2. Timeout
+Without a limit, one hanging call would stop all later analyses. Our limit is 120 seconds. After seeing 90 seconds
+for loading, a limit of 60 would have been too short.
+**In the code:** `agent.ai.timeout`
+
+### 3. When does a retry help?
+
+| Failure | Does a retry help? |
+|---|---|
+| Ollama is starting, or was busy | Yes, that is why we wait a minute |
+| Timeout while the model was loading | Often, because it may be loaded the next time |
+| Answer in the wrong form | Sometimes. With temperature 0 the answer is often the same again |
+| Harmful email | No |
+
+The number of tries must be limited. Otherwise one bad email keeps the model busy for ever.
+**In the code:** `AnalysisService.saveFailure`
+
+### 4. Fallback to a person
+An AI feature needs a plan for "it did not work". Ours: the ticket still exists, the sender still gets a reply, and
+a person sees the mark. Without AI the app is less comfortable, but not broken. This is called *graceful degradation*.
+**In the code:** `SavedAnalysis.needsPerson`
+
+### 5. "Done" does not mean "right"
+The app can notice a missing answer, but not a wrong one. Two of the five answers above are partly wrong. The summary
+of the first email also says "a high level of customer frustration", which is not in the email: a small
+*hallucination*. That is why the page says "Written by AI. It can be wrong."
+**In the code:** `ticket.html`
+
+## Limits
+
+- The page does not refresh by itself; press F5.
+- A follow-up email does not start a new analysis.
+- There is no button for "analyze again". If Ollama was off, start it and run this SQL as `support_agent`:
+  `DELETE FROM ticket_analyses WHERE state = 'MANUAL_REVIEW';` The tickets then count as waiting again.
+- The mark "Manual review" stays, also after a person has read the email.
+
+## Try it yourself
+
+1. Stop Ollama, send an email, and watch the log: "try 1 of 3", "try 2 of 3", then manual review after about 2 minutes.
+2. Set `agent.analysis.enabled: false`. What still works?
+3. Send sample email 13. How fast is the mark there, and why?
+
+## Check yourself
+
+1. **Why does the email code not call the AI directly?** A slow or broken AI would delay tickets and replies.
+2. **What happens if the app stops in the middle of an analysis?** Nothing was saved, so the ticket is still waiting
+   and is analyzed after the restart.
+3. **Why wait a minute before the next try?** Most causes, such as a model that is loading, need some time.
+4. **Can a ticket with the state `DONE` have a wrong category?** Yes. Only the form was checked.

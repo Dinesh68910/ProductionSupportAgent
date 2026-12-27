@@ -7,24 +7,35 @@ import static org.awaitility.Awaitility.await;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
+import com.learning.supportagent.agent.Category;
+import com.learning.supportagent.agent.EmailAnalyst;
+import com.learning.supportagent.agent.TicketAnalysis;
+import com.learning.supportagent.agent.Urgency;
 import com.learning.supportagent.ticketing.Ticket;
 import com.learning.supportagent.ticketing.TicketMessage;
 import com.learning.supportagent.ticketing.TicketMessageRepository;
 import com.learning.supportagent.ticketing.TicketRepository;
 import com.learning.supportagent.ticketing.TicketStatus;
+import com.learning.supportagent.ticketing.analysis.AnalysisState;
+import com.learning.supportagent.ticketing.analysis.SavedAnalysis;
+import com.learning.supportagent.ticketing.analysis.SavedAnalysisRepository;
 import jakarta.mail.Message;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.MimeMessage;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Runs the whole path: fake mailbox, timer, reader, handler, temporary database and reply. */
+/** Runs the whole path: fake mailbox, timers, reader, handler, temporary database, reply and fake AI. */
 @SpringBootTest(properties = {
         "inbox.enabled=true",
         "inbox.protocol=imap",
@@ -35,18 +46,42 @@ import org.springframework.test.context.DynamicPropertySource;
         "spring.mail.properties.[mail.smtp.starttls.enable]=false",
         "spring.mail.properties.[mail.smtp.starttls.required]=false",
         "reply.enabled=true",
+        "agent.analysis.check-interval=200ms",
         "MAIL_USERNAME=support@example.com",
         "MAIL_PASSWORD=secret",
         "DB_PASSWORD=not-a-real-password"
 })
 @Import(TestDatabase.class)
-@DirtiesContext // stops the timer when this class is finished
+@DirtiesContext // stops the timers when this class is finished
 class EmailToTicketTests {
 
     private static final GreenMail server = new GreenMail(ServerSetupTest.SMTP_IMAP);
 
+    /** The fake model gives no answer before the test opens this. */
+    private static final CountDownLatch modelMayAnswer = new CountDownLatch(1);
+
+    @TestConfiguration
+    static class FakeModel {
+
+        @Bean
+        @Primary // used instead of the real one
+        EmailAnalyst slowAnalyst() {
+            return (subject, body) -> {
+                try {
+                    modelMayAnswer.await();
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return new TicketAnalysis(Category.OUTAGE, Urgency.HIGH, body, subject);
+            };
+        }
+    }
+
     @Autowired
     private TicketRepository tickets;
+
+    @Autowired
+    private SavedAnalysisRepository analyses;
 
     @Autowired
     private TicketMessageRepository messages;
@@ -68,7 +103,8 @@ class EmailToTicketTests {
     /**
      * One email gives exactly one ticket and one reply, although the inbox is checked many times.
      * The second email is automatic: it gives a ticket but no reply. The third answers our reply: it
-     * is added to the first ticket.
+     * is added to the first ticket. All this happens while the model hangs, so a slow AI does not stop
+     * the emails. When the model answers at last, both tickets get their analysis.
      */
     @Test
     void createsOneTicketAndOneReplyPerEmail() throws Exception {
@@ -109,6 +145,13 @@ class EmailToTicketTests {
                 .contains("text/plain", "text/html", "[TKT-1001] Ticket created", "Kind regards")
                 .doesNotContain("{{")         // every placeholder was filled in
                 .doesNotContain("Error 502"); // the reply never repeats the email's text
+
+        assertThat(analyses.count()).isZero();
+        modelMayAnswer.countDown();
+        await().atMost(20, SECONDS).until(() -> analyses.count() == 2);
+        SavedAnalysis analysis = analyses.findById(1001L).orElseThrow();
+        assertThat(analysis.getState()).isEqualTo(AnalysisState.DONE);
+        assertThat(analysis.getSummary()).isEqualTo("Payment page down");
     }
 
     /** Sends an email to the fake mailbox and returns its message ID. */

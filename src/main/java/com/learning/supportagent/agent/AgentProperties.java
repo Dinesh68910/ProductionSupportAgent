@@ -8,11 +8,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * <p>Wrong values stop the application at startup, instead of causing strange AI results later.
  *
- * @param ai     which models to use, and how
- * @param search how similar tickets are chosen
+ * @param ai       which models to use, and how
+ * @param analysis what happens when the AI cannot analyze a ticket
+ * @param search   how similar tickets are chosen
  */
 @ConfigurationProperties("agent")
-public record AgentProperties(Ai ai, Search search) {
+public record AgentProperties(Ai ai, Analysis analysis, Search search) {
 
     /**
      * Settings for the AI models.
@@ -43,6 +44,26 @@ public record AgentProperties(Ai ai, Search search) {
         private static void requireText(String value, String name) {
             if (value == null || value.isBlank()) {
                 throw new IllegalArgumentException(name + " must not be empty");
+            }
+        }
+    }
+
+    /**
+     * Settings for the analysis of tickets in the background. The two other settings in this section,
+     * {@code enabled} and {@code check-interval}, are read by {@code AnalysisJob}.
+     *
+     * @param maxTries   after this many failures, a person must read the email
+     * @param retryDelay pause before the same ticket is tried again
+     */
+    public record Analysis(int maxTries, Duration retryDelay) {
+
+        /** Checks the values; Spring calls this when it creates the record. */
+        public Analysis {
+            if (maxTries < 1) {
+                throw new IllegalArgumentException("agent.analysis.max-tries must be at least 1");
+            }
+            if (retryDelay == null || retryDelay.isNegative()) {
+                throw new IllegalArgumentException("agent.analysis.retry-delay must not be negative");
             }
         }
     }

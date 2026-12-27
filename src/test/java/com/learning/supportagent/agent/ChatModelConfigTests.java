@@ -115,6 +115,7 @@ class ChatModelConfigTests {
         String address = "http://localhost:" + fakeOllama.getAddress().getPort();
         return new ChatModelConfig().chatModel(new AgentProperties(
                 new AgentProperties.Ai(address, "test-model", "test-embedding", 0, timeout),
+                new AgentProperties.Analysis(3, Duration.ofMinutes(1)),
                 new AgentProperties.Search(5, 0.7)));
     }
 }
