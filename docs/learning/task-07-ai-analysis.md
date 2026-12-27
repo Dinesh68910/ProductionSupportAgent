@@ -7,7 +7,7 @@
 | 7.3 Structured output: category, urgency, error, summary | Done |
 | 7.4 Protection against prompt injection | Done |
 | 7.5 Analyze real tickets; retry, and manual review if the AI fails | Done |
-| 7.6 Check against 10 labelled emails | Next |
+| 7.6 Measure with labelled emails, and improve the prompt | Done |
 
 ---
 
@@ -767,3 +767,164 @@ of the first email also says "a high level of customer frustration", which is no
    and is analyzed after the restart.
 3. **Why wait a minute before the next try?** Most causes, such as a model that is loading, need some time.
 4. **Can a ticket with the state `DONE` have a wrong category?** Yes. Only the form was checked.
+
+---
+
+# Step 7.6: Measure how good the AI is
+
+## Goal
+
+Until now we looked at single answers. Now we measure: emails whose right answers we know go to the model, and Java
+counts the right answers. With that we improve the prompt.
+
+"Done when" in the project document: *10 test emails fill these fields correctly.* The ten insurance emails now give
+**10 of 10**. For emails the prompt was not tuned with, it is **7 of 10** (see "Results").
+
+## Run it
+
+Ollama must be running. It takes about 3 minutes.
+
+```powershell
+.\mvnw.cmd test "-Dtest=RealModelTests#measuresAnalysis" "-Dollama=true"
+```
+
+For each email it prints `right` or `WRONG`, and at the end:
+
+```text
+Result practice: category 20, urgency 19, error 20, everything 19 of 20
+Result check: category 9, urgency 8, error 10, everything 7 of 10
+```
+
+## Flow
+
+```text
+labelled-emails/practice.yml (20)  \
+labelled-emails/check.yml    (10)  --> LabelledEmail.read()
+                                          for each email:
+                                            EmailAnalyzer.analyze() --> model --> TicketAnalysis
+                                            compare with the right answer
+                                          print the counts
+```
+
+How a prompt is improved:
+
+```text
+measure --> look at the mistakes in the PRACTICE set --> change the prompt --> measure again
+                                                                                   |
+                                       at the very end, once: the CHECK set <------+
+```
+
+## Classes and methods
+
+Only test code and the prompt changed. The app itself needed no new class.
+
+| Class or file | Job |
+|---|---|
+| `LabelledEmail` | A test email with its right answer |
+| `practice.yml` | 20 emails to improve the prompt with |
+| `check.yml` | 10 emails to measure with |
+| `prompts/analyze-email-system.txt` | Clearer meanings, and four examples |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `LabelledEmail.read` | Reads a file | `practice` or `check` | List of emails | The tests | A wrong category name in the file |
+| `LabelledEmail.hasRightError` | Compares the error text | Analysis | true / false | `measuresAnalysis` | Nothing |
+| `RealModelTests.measuresAnalysis` | Asks, compares, counts | Name of the set | Printed result | You | Fails below 80 % right categories |
+
+`LabelledEmailTests` checks the test emails without a model: all categories are there, and no test email is used as an
+example in the prompt.
+
+## Results
+
+| | Practice set (20) | | Check set (10 new emails) | |
+|---|---|---|---|---|
+| | Old prompt | New prompt | Old prompt | New prompt |
+| Category | 16 | **20** | 9 | 9 |
+| Urgency | 19 | 19 | **9** | 8 |
+| Error | 20 | 20 | 10 | 10 |
+| Everything right | 15 | **19** | **8** | 7 |
+
+What this tells us:
+
+- The category `BUG` got much better on the practice set: the old prompt called every one of the four bugs `DATA`.
+- **With new emails, an improvement is not proven.** 7 instead of 8 is one email, which can be chance.
+- The new prompt has a weakness: it rates wrong or missing data too often as `LOW` instead of `MEDIUM`.
+- The error message was right every time.
+
+We kept the new prompt because of the categories. In all 30 emails together it has 29 right categories; the old one 25.
+
+## What we tried
+
+| Change | Practice set of 10 | |
+|---|---|---|
+| Old prompt | 8 | |
+| Clearer meanings of the values | 9 | |
+| Four examples | 9 | |
+| **Both together** | **10** | Chosen |
+| Meanings, and the summary written before the category | 9 | "Account locked" became `HIGH` |
+
+These five were tried with a small script, not with our Java code. Then we made a mistake worth remembering: we also
+narrowed `HIGH` to "a whole system is down". The first ten check emails showed that an outage in all regions became
+`MEDIUM`. So we put the old meaning back. But now these ten emails had been *used*, so they moved to the practice
+set, and ten new check emails were written.
+
+## Decisions worth knowing
+
+1. **The right answers were written before the model answered.** Otherwise one is tempted to call its answer right.
+2. **The examples in the prompt are not from insurance emails and not from the test files.** Otherwise we would measure
+   whether the model can copy.
+3. **The measurement uses `EmailAnalyzer`, the same path as the app.** A first script sent the emails with one extra
+   line break at the end, and "Agent account locked" got another urgency.
+4. **We stopped after one round of correction.** The remaining mistakes are visible and written down.
+
+## AI topics covered
+
+### 1. Evaluation
+*Evaluation* means measuring an AI with examples whose answers are known. A normal test says "right" or "broken". A
+model is right *often*, so we need a count. Without a number, "the new prompt feels better" is only a feeling.
+**In the code:** `RealModelTests.measuresAnalysis`
+
+### 2. Practice set and check set
+A student who has seen the exam questions gets a good mark without understanding the subject. It is the same with a
+prompt: if we change it until 20 emails fit, it fits those 20. This is called *overfitting*. Our result shows it:
+19 of 20 with known emails, 7 of 10 with new ones. **The second number is the honest one.**
+**In the code:** `practice.yml` and `check.yml`
+
+### 3. Few-shot examples
+Instead of only explaining, we show the model a few emails with good answers. *Zero-shot* means no examples, *few-shot*
+means a few. A small model often follows an example better than a rule. The price: the prompt gets longer with every
+call.
+**In the code:** "Examples:" at the end of `analyze-email-system.txt`
+
+### 4. Clear definitions
+The old text for `BUG` was "one function does not work". The model did not see a failed download as a function. The new
+text names a button, a download and a calculation. If two colleagues would disagree about a category, the model will
+fail too.
+
+### 5. Small numbers
+With 10 emails, one email is 10 %. So 7 and 8 of 10 are practically equal. Task 11 uses 30 emails; real projects use
+hundreds.
+
+### 6. A change can help here and hurt there
+The category got better and the urgency of data problems got worse, from one text. So after every change of the prompt,
+measure everything again, not only what you wanted to improve.
+
+## Limits
+
+- 10 check emails are few, and one person decided the right answers.
+- The summary is not measured. "Is this sentence good?" has no simple right answer; a person has to read it.
+- Without the Java check from step 7.4, the new prompt also obeys some harmful emails (2 of 3 in our test). The check
+  is still needed.
+
+## Try it yourself
+
+1. Delete the examples from the prompt and measure again. Which emails become wrong?
+2. Write three emails of your own into `practice.yml`, with the answers first. Does the model agree with you?
+
+## Check yourself
+
+1. **Why two sets?** The practice set shows what to improve. Only new emails show whether it really got better.
+2. **Why did the first check emails have to move?** We had looked at their mistakes and changed the prompt because of
+   them.
+3. **The check set went from 8 to 7. Is the new prompt worse?** We cannot say; one email can be chance.
+4. **Why may the prompt not contain a test email as an example?** The model could copy the answer.

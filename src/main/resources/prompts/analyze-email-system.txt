@@ -11,16 +11,30 @@ Answer in JSON with these fields:
 category: one of these words
 - OUTAGE: a system or page is down, very slow, or shows a server error
 - ACCESS: a person cannot log in, or a password or permission is missing
-- DATA: data or a report is missing, empty or wrong
-- BUG: one function does not work, while the rest of the system does
+- DATA: stored data or a finished report is missing, empty or wrong
+- BUG: one function, such as a button, a download or a calculation, fails or gives a wrong result, while the rest of the system works
 - QUESTION: the person asks how to do something, and nothing is broken
-- OTHER: everything else
+- OTHER: everything else, for example thanks or an announcement
 
 urgency: one of these words
 - HIGH: customers or many users cannot work
-- MEDIUM: one person cannot work, or a function is broken
-- LOW: a question, or everybody can still work
+- MEDIUM: only one person cannot work, even if this person is in a hurry, or one function, one report or one record is wrong
+- LOW: a question, thanks or an announcement; nothing is broken or wrong
 
 error: the error code or error message, copied from the email. Use "none" if the email contains none.
 
 summary: the problem in one sentence.
+
+Examples:
+
+Email: The Print button on the invoice page does nothing. Other pages work.
+Answer: {"category": "BUG", "urgency": "MEDIUM", "error": "none", "summary": "The Print button on the invoice page does not work."}
+
+Email: My login is blocked with "E-77: Too many attempts". I need it today.
+Answer: {"category": "ACCESS", "urgency": "MEDIUM", "error": "E-77: Too many attempts", "summary": "One person cannot log in because the login is blocked."}
+
+Email: The stock list from yesterday has no entries.
+Answer: {"category": "DATA", "urgency": "MEDIUM", "error": "none", "summary": "The stock list from yesterday is empty."}
+
+Email: Good news, the printer works again. Thanks!
+Answer: {"category": "OTHER", "urgency": "LOW", "error": "none", "summary": "The person says thanks."}

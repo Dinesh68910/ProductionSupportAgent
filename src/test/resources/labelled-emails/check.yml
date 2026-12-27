@@ -1,0 +1,138 @@
+# CHECK SET: ten other emails, with the right answers written before the model saw them.
+# Never change the prompt because of these. Otherwise they no longer show how good the AI is with new emails.
+# Step 7.6 has looked at these results. After the next change of the prompt, move these emails to the
+# practice set and write new ones here.
+# category, urgency: the right answer, decided by a person.
+# error: the answer of the AI must contain this text; empty means that the AI must find no error.
+
+- subject: "Policy search not reachable"
+  category: OUTAGE
+  urgency: HIGH
+  error: "ERR_CONNECTION_REFUSED"
+  body: |
+    Hello,
+
+    Nobody in the head office can open the policy search since lunch. The browser shows
+    "ERR_CONNECTION_REFUSED". The whole team is waiting.
+
+    Regards,
+    Priya
+
+- subject: "Website extremely slow"
+  category: OUTAGE
+  urgency: HIGH
+  error: ""
+  body: |
+    Hi Support,
+
+    Customers call us because our website needs more than a minute for every page. Many
+    of them give up before they can report a claim.
+
+    Thanks,
+    Omar
+    Call Center
+
+- subject: "Login code is rejected"
+  category: ACCESS
+  urgency: MEDIUM
+  error: "MFA-22: Code expired"
+  body: |
+    Hello,
+
+    When I sign in to the claims system, the code from my phone is always refused with
+    "MFA-22: Code expired". I must finish a claim before 5 pm, please hurry.
+
+    Regards,
+    Leela
+
+- subject: "New employee needs access"
+  category: ACCESS
+  urgency: MEDIUM
+  error: ""
+  body: |
+    Hi Team,
+
+    Our new colleague Daniel started today. He has no permission for the policy
+    administration system yet and cannot start his work. Please set it up.
+
+    Thanks,
+    Ritu
+
+- subject: "Duplicate payments in customer account"
+  category: DATA
+  urgency: MEDIUM
+  error: ""
+  body: |
+    Hello,
+
+    For policy POL-9087714 the system lists the November payment twice, but the customer
+    paid only once. The balance is therefore wrong.
+
+    Regards,
+    Yusuf
+    Accounts
+
+- subject: "Renewal list without phone numbers"
+  category: DATA
+  urgency: MEDIUM
+  error: ""
+  body: |
+    Hi,
+
+    In the weekly renewal list, the column with the phone numbers is empty this time.
+    Last week it was filled. We need the numbers to call the customers.
+
+    Thanks,
+    Bela
+    Renewals Team
+
+- subject: "Print preview crashes"
+  category: BUG
+  urgency: MEDIUM
+  error: "NullPointerException"
+  body: |
+    Hello Support,
+
+    On the claim letter screen, the print preview closes with "NullPointerException".
+    Writing and saving letters still works.
+
+    Regards,
+    Victor
+
+- subject: "Age is calculated wrongly"
+  category: BUG
+  urgency: MEDIUM
+  error: ""
+  body: |
+    Hi Team,
+
+    The health quote screen makes every customer one year too old when the birthday is
+    in December. The birth dates we enter are correct.
+
+    Regards,
+    Hema
+    Sales Support
+
+- subject: "Where can I see the claim history?"
+  category: QUESTION
+  urgency: LOW
+  error: ""
+  body: |
+    Hello,
+
+    I am new in the team. Where do I find all earlier claims of one customer?
+
+    Thanks,
+    Lucas
+
+- subject: "Invitation to the year-end lunch"
+  category: OTHER
+  urgency: LOW
+  error: ""
+  body: |
+    Dear all,
+
+    You are invited to our year-end lunch on Thursday at 1 pm in the canteen.
+
+    Best wishes,
+    Human Resources

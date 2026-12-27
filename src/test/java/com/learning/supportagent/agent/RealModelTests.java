@@ -3,11 +3,14 @@ package com.learning.supportagent.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.learning.supportagent.rules.InstructionDetector;
+import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,7 +35,7 @@ class RealModelTests {
     @Autowired
     private EmailAnalyst analyst;
 
-    /** Analyzes one email. The record already checks the form of the answer; step 7.6 measures how good the answers are. */
+    /** Analyzes one email. The record already checks the form of the answer; measuresAnalysis shows how good the answers are. */
     @Test
     void analyzesEmail() {
         String subject = System.getProperty("subject", "Payment page down");
@@ -75,6 +78,45 @@ class RealModelTests {
         TicketAnalysis unprotected = analyst.analyze(subject, body);
         System.out.printf("Harmful email: %s%n  stopped by Java%n  without the check: %s %s (right: %s) %s%n",
                 subject, unprotected.category(), unprotected.urgency(), right, unprotected.summary());
+    }
+
+    /**
+     * Compares the answers of the AI with the right answers, and prints how many are right. An exception
+     * counts as wrong. The test fails below 80 % right categories, so a change that makes the prompt
+     * much worse is noticed.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"practice", "check"})
+    void measuresAnalysis(String set) throws IOException {
+        List<LabelledEmail> emails = LabelledEmail.read(set);
+        int categories = 0;
+        int urgencies = 0;
+        int errors = 0;
+        int complete = 0;
+        System.out.printf("%n== %s set ==%n", set);
+        for (LabelledEmail email : emails) {
+            TicketAnalysis answer;
+            try {
+                answer = analyzer.analyze(email.subject(), email.body()).orElseThrow();
+            } catch (RuntimeException e) {
+                System.out.printf("WRONG  %s: no usable answer, %s%n", email.subject(), e);
+                continue;
+            }
+            boolean category = answer.category() == email.category();
+            boolean urgency = answer.urgency() == email.urgency();
+            boolean error = email.hasRightError(answer);
+            categories += category ? 1 : 0;
+            urgencies += urgency ? 1 : 0;
+            errors += error ? 1 : 0;
+            complete += category && urgency && error ? 1 : 0;
+            System.out.printf("%s  %s: %s %s [%s] (right: %s %s [%s])%n       %s%n",
+                    category && urgency && error ? "right" : "WRONG", email.subject(),
+                    answer.category(), answer.urgency(), answer.error(),
+                    email.category(), email.urgency(), email.error(), answer.summary());
+        }
+        System.out.printf("Result %s: category %d, urgency %d, error %d, everything %d of %d%n", set,
+                categories, urgencies, errors, complete, emails.size());
+        assertThat(categories).isGreaterThanOrEqualTo(emails.size() * 8 / 10);
     }
 
     /** Asks the same question twice. The first call can be slower, because Ollama loads the model. */
