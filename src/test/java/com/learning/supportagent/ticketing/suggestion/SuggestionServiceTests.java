@@ -11,7 +11,7 @@ import static org.mockito.Mockito.when;
 import com.learning.supportagent.TestDatabase;
 import com.learning.supportagent.agent.AgentProperties;
 import com.learning.supportagent.agent.Category;
-import com.learning.supportagent.agent.SuggestedFix;
+import com.learning.supportagent.knowledge.SimilarTicket;
 import com.learning.supportagent.knowledge.TicketIndexer;
 import com.learning.supportagent.rules.TeamRules;
 import com.learning.supportagent.ticketing.Ticket;
@@ -50,8 +50,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SuggestionServiceTests {
 
-    private static final Optional<SuggestedFix> FIX =
-            Optional.of(new SuggestedFix("TKT-924", "Check if the disk is full."));
+    private static final Ticket OLD_TICKET = mock(Ticket.class);
+    private static final Optional<Suggestion> FIX =
+            Optional.of(new Suggestion(new SimilarTicket(OLD_TICKET, 0.76), "Check if the disk is full."));
 
     @Autowired
     private SavedSuggestionRepository suggestions;
@@ -80,6 +81,7 @@ class SuggestionServiceTests {
     void createTicket() {
         ticket = ticketService.create("<1@example.com>", "asha@example.com", "Payment", "Error 502");
         when(indexer.isUpToDate()).thenReturn(true);
+        when(OLD_TICKET.getNumber()).thenReturn("TKT-924");
     }
 
     @AfterEach
@@ -97,6 +99,7 @@ class SuggestionServiceTests {
 
         assertThat(saved().getState()).isEqualTo(SuggestionState.SUGGESTED);
         assertThat(saved().getSourceTicket()).isEqualTo("TKT-924");
+        assertThat(saved().getScore()).isEqualTo(0.76);
         assertThat(saved().getFix()).isEqualTo("Check if the disk is full.");
         assertThat(saved().getTeam()).isNull();
         verify(suggester, times(1)).suggest(any());

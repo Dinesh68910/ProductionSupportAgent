@@ -50,21 +50,20 @@ public class FixSuggester {
      * @throws RuntimeException if a model does not answer, its answer does not fit, or it names a ticket
      *         that it was not given
      */
-    public Optional<SuggestedFix> suggest(Ticket ticket) {
+    public Optional<Suggestion> suggest(Ticket ticket) {
         String problem = TicketIndexer.textOf(ticket);
-        List<Ticket> oldTickets = findOldTickets(problem);
+        List<SimilarTicket> oldTickets = findOldTickets(problem);
         if (oldTickets.isEmpty()) {
             return Optional.empty();
         }
         SuggestedFix answer = advisor.suggest(describe(oldTickets), prepare(problem, MAX_PROBLEM_LENGTH));
-        return Optional.of(new SuggestedFix(checkSource(answer.ticket(), oldTickets), answer.fix()));
+        return Optional.of(new Suggestion(checkSource(answer.ticket(), oldTickets), answer.fix()));
     }
 
     /** Finds the similar solved tickets that the model may read, best first. */
-    List<Ticket> findOldTickets(String problem) {
+    List<SimilarTicket> findOldTickets(String problem) {
         return search.findSimilar(problem).stream()
-                .map(SimilarTicket::ticket)
-                .filter(this::looksHarmless)
+                .filter(found -> looksHarmless(found.ticket()))
                 .toList();
     }
 
@@ -74,21 +73,21 @@ public class FixSuggester {
      *
      * @param named what the model wrote as its source, such as {@code TKT-924} or {@code Ticket tkt-924}
      * @param given the old tickets that were in the prompt
-     * @return the number in our form, such as {@code TKT-924}
+     * @return the old ticket that the model used
      * @throws IllegalStateException if the source is not one of the given tickets
      */
-    private static String checkSource(String named, List<Ticket> given) {
+    private static SimilarTicket checkSource(String named, List<SimilarTicket> given) {
         List<String> numbers = TICKET_NUMBER.matcher(named).results()
                 .map(match -> match.group().toUpperCase(Locale.ROOT))
                 .distinct()
                 .toList();
-        List<String> allowed = given.stream().map(Ticket::getNumber).toList();
+        List<String> allowed = given.stream().map(found -> found.ticket().getNumber()).toList();
         if (numbers.size() != 1 || !allowed.contains(numbers.get(0))) {
             // Only the numbers: the rest of the answer can contain anything and does not belong in the log.
             throw new IllegalStateException(
                     "The model named " + numbers + " as its source, but it was given " + allowed);
         }
-        return numbers.get(0);
+        return given.get(allowed.indexOf(numbers.get(0)));
     }
 
     /** An old email can contain orders to the AI as well, even if a person has solved its ticket. */
@@ -98,8 +97,8 @@ public class FixSuggester {
     }
 
     /** Writes the old tickets as text for the model. */
-    static String describe(List<Ticket> oldTickets) {
-        return oldTickets.stream().map(FixSuggester::describe).collect(Collectors.joining("\n\n"));
+    static String describe(List<SimilarTicket> oldTickets) {
+        return oldTickets.stream().map(found -> describe(found.ticket())).collect(Collectors.joining("\n\n"));
     }
 
     /** Writes an old ticket in the form that the example in the system prompt uses. */

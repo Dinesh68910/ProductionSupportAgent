@@ -1,6 +1,5 @@
 package com.learning.supportagent.ticketing.suggestion;
 
-import com.learning.supportagent.agent.SuggestedFix;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -23,6 +22,10 @@ public class SavedSuggestion {
     private int failures;
     private Instant nextTryAt;
     private String sourceTicket;
+
+    /** How similar the old ticket is; null for suggestions from before step 10.1. */
+    private Double score;
+
     private String fix;
 
     /** The team that works on the ticket if there is no fix, or null. */
@@ -38,34 +41,34 @@ public class SavedSuggestion {
         this.state = SuggestionState.WAITING;
     }
 
-    /** Keeps the answer of the model. */
-    void suggested(SuggestedFix answer) {
-        change(SuggestionState.SUGGESTED, null, answer.ticket(), answer.fix(), null);
+    /** Keeps the answer of the model, and where it comes from. */
+    void suggested(Suggestion answer) {
+        change(SuggestionState.SUGGESTED, null, answer, null);
     }
 
     /** Hands the ticket to a team, because no solved ticket is similar. */
     void noMatch(String team) {
-        change(SuggestionState.NO_MATCH, null, null, null, team);
+        change(SuggestionState.NO_MATCH, null, null, team);
     }
 
     /** Counts a failed try, and plans the next one. */
     void tryAgainAt(Instant time) {
         failures++;
-        change(SuggestionState.WAITING, time, null, null, null);
+        change(SuggestionState.WAITING, time, null, null);
     }
 
     /** Stops trying, and hands the ticket to a team. */
     void giveUp(String team) {
-        change(SuggestionState.FAILED, null, null, null, team);
+        change(SuggestionState.FAILED, null, null, team);
     }
 
     /** Sets all fields together, so that nothing from an earlier state is left. */
-    private void change(SuggestionState state, Instant nextTryAt, String sourceTicket, String fix,
-                        String team) {
+    private void change(SuggestionState state, Instant nextTryAt, Suggestion answer, String team) {
         this.state = state;
         this.nextTryAt = nextTryAt;
-        this.sourceTicket = sourceTicket;
-        this.fix = fix;
+        this.sourceTicket = answer == null ? null : answer.source().ticket().getNumber();
+        this.score = answer == null ? null : answer.source().score();
+        this.fix = answer == null ? null : answer.fix();
         this.team = team;
     }
 
@@ -83,6 +86,10 @@ public class SavedSuggestion {
 
     public String getSourceTicket() {
         return sourceTicket;
+    }
+
+    public Double getScore() {
+        return score;
     }
 
     public String getFix() {

@@ -2,7 +2,6 @@ package com.learning.supportagent.ticketing.suggestion;
 
 import com.learning.supportagent.agent.AgentProperties;
 import com.learning.supportagent.agent.Category;
-import com.learning.supportagent.agent.SuggestedFix;
 import com.learning.supportagent.knowledge.TicketIndexer;
 import com.learning.supportagent.rules.TeamRules;
 import com.learning.supportagent.ticketing.Ticket;
@@ -80,13 +79,13 @@ public class SuggestionService {
         String team = teams.teamFor(category);
         try {
             // OTHER, such as a "thank you", has nothing to fix. With the AI, it got a repair suggestion.
-            Optional<SuggestedFix> answer = category == Category.OTHER
+            Optional<Suggestion> answer = category == Category.OTHER
                     ? Optional.empty() : suggester.suggest(ticket);
             answer.ifPresentOrElse(suggestion::suggested, () -> suggestion.noMatch(team));
             // Inside "try": an answer that the database refuses is a failure of the AI as well.
             suggestions.save(suggestion);
             log.info("{}: {}", ticket.getNumber(), answer
-                    .map(found -> "fix suggested from " + found.ticket())
+                    .map(found -> "fix suggested from " + found.source().ticket().getNumber())
                     .orElse("no fix to suggest, given to " + team));
         } catch (RuntimeException e) {
             saveFailure(ticket, suggestion, team, e);

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.learning.supportagent.knowledge.SimilarTicket;
 import com.learning.supportagent.ticketing.Ticket;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
@@ -37,7 +38,7 @@ class FixAgentTests {
         when(old.getSubject()).thenReturn("Page down");
         when(old.getBody()).thenReturn("502");
         when(old.getSolution()).thenReturn("Deleted old logs");
-        when(suggester.findOldTickets("error 502")).thenReturn(List.of(old));
+        when(suggester.findOldTickets("error 502")).thenReturn(List.of(new SimilarTicket(old, 0.8)));
 
         Result<String> answer = agent(WANTS_TO_SEARCH, AiMessage.from("TKT-924: Check the logs."))
                 .suggest("Customers see error 502");

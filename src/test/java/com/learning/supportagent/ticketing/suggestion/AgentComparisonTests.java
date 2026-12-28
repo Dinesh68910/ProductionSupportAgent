@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.learning.supportagent.TestDatabase;
 import com.learning.supportagent.agent.AgentProperties;
 import com.learning.supportagent.agent.ChatModelConfig;
-import com.learning.supportagent.agent.SuggestedFix;
 import com.learning.supportagent.knowledge.EmbeddingModelConfig;
 import com.learning.supportagent.knowledge.JavaSimilarTicketSearch;
 import com.learning.supportagent.knowledge.SearchEmail;
@@ -100,7 +99,8 @@ class AgentComparisonTests {
 
             long started = System.currentTimeMillis();
             try {
-                List<String> named = workflow.suggest(ticket).map(SuggestedFix::ticket).stream().toList();
+                List<String> named = workflow.suggest(ticket)
+                        .map(fix -> fix.source().ticket().getNumber()).stream().toList();
                 boolean right = workflowScore.add(email, named, started);
                 System.out.printf("  %s workflow: %s%n", right ? "right" : "WRONG", named);
             } catch (RuntimeException e) {

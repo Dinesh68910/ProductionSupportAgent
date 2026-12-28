@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.learning.supportagent.TestDatabase;
 import com.learning.supportagent.agent.AgentProperties;
 import com.learning.supportagent.agent.ChatModelConfig;
-import com.learning.supportagent.agent.SuggestedFix;
 import com.learning.supportagent.knowledge.EmbeddingModelConfig;
 import com.learning.supportagent.knowledge.JavaSimilarTicketSearch;
 import com.learning.supportagent.knowledge.SearchEmail;
@@ -82,7 +81,7 @@ class RealSuggestionTests {
         int withoutMatch = 0;
         int refused = 0;
         for (SearchEmail email : SearchEmail.readAll()) {
-            Optional<SuggestedFix> fix;
+            Optional<Suggestion> fix;
             try {
                 fix = suggest(email.subject(), email.body());
             } catch (IllegalStateException e) { // the model named a ticket that it was not given
@@ -91,7 +90,7 @@ class RealSuggestionTests {
                 fix = Optional.empty();
             }
             boolean right = email.hasMatch()
-                    ? fix.isPresent() && fix.get().ticket().equals("TKT-" + email.ticket())
+                    ? fix.isPresent() && fix.get().source().ticket().getNumber().equals("TKT-" + email.ticket())
                     : fix.isEmpty();
             System.out.printf("%n%s  %s (right: %s)%n", right ? "right" : "WRONG", email.subject(),
                     email.hasMatch() ? "TKT-" + email.ticket() : "nothing");
@@ -109,12 +108,13 @@ class RealSuggestionTests {
         assertThat(rightTicket).isGreaterThanOrEqualTo(withMatch * 6 / 10); // notices a much worse prompt
     }
 
-    private Optional<SuggestedFix> suggest(String subject, String body) {
+    private Optional<Suggestion> suggest(String subject, String body) {
         return suggester.suggest(new Ticket("<new@example.com>", "user@example.com", subject, body));
     }
 
-    private static void print(Optional<SuggestedFix> fix) {
-        System.out.println(fix.map(found -> "  From " + found.ticket() + ": " + found.fix())
+    private static void print(Optional<Suggestion> fix) {
+        System.out.println(fix.map(found -> String.format("  From %s (score %.2f): %s",
+                found.source().ticket().getNumber(), found.source().score(), found.fix()))
                 .orElse("  No similar solved ticket, so the model was not asked."));
     }
 }

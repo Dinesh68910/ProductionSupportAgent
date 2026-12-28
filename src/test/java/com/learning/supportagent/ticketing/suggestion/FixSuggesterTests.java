@@ -14,6 +14,7 @@ import com.learning.supportagent.knowledge.SimilarTicket;
 import com.learning.supportagent.knowledge.SimilarTicketSearch;
 import com.learning.supportagent.rules.InstructionDetector;
 import com.learning.supportagent.ticketing.Ticket;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,7 +35,9 @@ class FixSuggesterTests {
     void givesOldTicketsAndProblemToTheModel() {
         found(old(924, "Page down", "502", "Deleted old logs"), old(938, "Cards", "Rejected", "New key"));
 
-        assertThat(suggester.suggest(newTicket)).contains(FIX);
+        Suggestion suggestion = suggester.suggest(newTicket).orElseThrow();
+        assertThat(suggestion.source().ticket().getNumber()).isEqualTo("TKT-924");
+        assertThat(suggestion.fix()).isEqualTo("Check if the disk is full.");
 
         verify(advisor).suggest("""
                 Ticket TKT-924
@@ -100,7 +103,9 @@ class FixSuggesterTests {
         found(old(924, "Page down", "502", "Deleted old logs"), old(938, "Cards", "Rejected", "New key"));
         when(advisor.suggest(any(), any())).thenReturn(new SuggestedFix(named, "Check the key."));
 
-        assertThat(suggester.suggest(newTicket)).contains(new SuggestedFix("TKT-938", "Check the key."));
+        SimilarTicket source = suggester.suggest(newTicket).orElseThrow().source();
+        assertThat(source.ticket().getNumber()).isEqualTo("TKT-938");
+        assertThat(source.score()).isEqualTo(0.7); // the score of this ticket, not of the best one
     }
 
     /** Invented, only similar to a given number, two at once, or no number at all. */
@@ -124,8 +129,11 @@ class FixSuggesterTests {
     }
 
     private void found(Ticket... tickets) {
-        when(search.findSimilar(any())).thenReturn(
-                List.of(tickets).stream().map(ticket -> new SimilarTicket(ticket, 0.8)).toList());
+        List<SimilarTicket> found = new ArrayList<>();
+        for (Ticket ticket : tickets) {
+            found.add(new SimilarTicket(ticket, (8 - found.size()) / 10.0)); // 0.8, 0.7, ...
+        }
+        when(search.findSimilar(any())).thenReturn(found);
         when(advisor.suggest(any(), any())).thenReturn(FIX);
     }
 

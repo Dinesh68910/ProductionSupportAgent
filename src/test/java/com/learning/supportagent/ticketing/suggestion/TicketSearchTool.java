@@ -1,6 +1,6 @@
 package com.learning.supportagent.ticketing.suggestion;
 
-import com.learning.supportagent.ticketing.Ticket;
+import com.learning.supportagent.knowledge.SimilarTicket;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import java.util.List;
@@ -27,7 +27,7 @@ class TicketSearchTool {
      */
     @Tool("Finds old solved tickets about a similar problem, with their solutions")
     String searchSolvedTickets(@P("the problem in the words of the email") String problem) {
-        List<Ticket> oldTickets = suggester.findOldTickets(problem);
+        List<SimilarTicket> oldTickets = suggester.findOldTickets(problem);
         return oldTickets.isEmpty() ? NOTHING_FOUND : FixSuggester.describe(oldTickets);
     }
 }

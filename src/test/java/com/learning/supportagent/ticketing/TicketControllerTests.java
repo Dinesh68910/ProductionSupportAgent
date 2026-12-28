@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -62,6 +63,9 @@ class TicketControllerTests {
 
     @Autowired
     private SuggestionService suggestions;
+
+    @Autowired
+    private JdbcClient database;
 
     @MockitoBean
     private EmailAnalyst model;
@@ -200,6 +204,41 @@ class TicketControllerTests {
         save("dinesh@example.com", "0", "IN_PROGRESS", personId, "");
         open("/tickets").andExpect(content().string(containsString("Roja Test")))
                 .andExpect(content().string(not(containsString("Support Desk"))));
+    }
+
+    /** The admin sees the fix, and what was really done in the old ticket. */
+    @Test
+    void showsSuggestedFixWithOriginalSolution() throws Exception {
+        when(model.analyze(any(), any())).thenReturn(
+                new TicketAnalysis(Category.OUTAGE, Urgency.HIGH, "502", "The page is down."));
+        analyses.analyzeNext();
+        open("/tickets/" + newTicket.getId()).andExpect(content().string(containsString("Waiting for the AI.")));
+        saveSuggestion("TKT-" + (newTicket.getId() + 1));
+
+        open("/tickets/" + newTicket.getId())
+                .andExpect(content().string(containsString("Check &lt;b&gt;the password&lt;/b&gt;.")))
+                .andExpect(content().string(containsString("Login fails</a>")))   // the old ticket
+                .andExpect(content().string(containsString("Reset the password"))) // its solution
+                .andExpect(content().string(containsString(">0.76<")))
+                .andExpect(content().string(containsString("below 0.65")));
+    }
+
+    @Test
+    void showsSuggestionWhoseOldTicketIsMissing() throws Exception {
+        when(model.analyze(any(), any())).thenReturn(
+                new TicketAnalysis(Category.OUTAGE, Urgency.HIGH, "502", "The page is down."));
+        analyses.analyzeNext();
+        saveSuggestion("TKT-12");
+
+        open("/tickets/" + newTicket.getId())
+                .andExpect(content().string(containsString("The old ticket TKT-12 does not exist.")));
+    }
+
+    private void saveSuggestion(String sourceTicket) {
+        database.sql("""
+                INSERT INTO ticket_suggestions (ticket_id, state, failures, source_ticket, score, fix)
+                VALUES (?, 'SUGGESTED', 0, ?, 0.7583, 'Check <b>the password</b>.')
+                """).params(newTicket.getId(), sourceTicket).update();
     }
 
     @Test

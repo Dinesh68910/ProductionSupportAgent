@@ -53,7 +53,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .email, .work { padding: 16px 20px; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; }
 .email { margin-bottom: 12px; }
 .from { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0 0 8px; }
-.from span, .help { font-size: 13px; color: #4b5563; }
+.from span, .help, .hint { font-size: 13px; color: #4b5563; }
 .email-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .work label:first-of-type { margin-top: 0; }
 .help { margin: 4px 0 16px; }
@@ -61,6 +61,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .analysis h2 { margin: 0 0 8px; font-size: 16px; }
 .analysis p { margin: 4px 0 0; }
 .analysis dl { margin: 0 0 8px; }
+.analysis p + dl { margin-top: 12px; }
 .analysis dt { font-size: 13px; color: #4b5563; }
 .analysis dd { margin: 0 0 8px; overflow-wrap: anywhere; }
 select, textarea { width: 100%; padding: 9px 10px; font: inherit; color: inherit; background: #fff; border: 1px solid #6b7280; border-radius: 4px; }

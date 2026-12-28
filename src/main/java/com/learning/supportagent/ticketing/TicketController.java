@@ -1,7 +1,9 @@
 package com.learning.supportagent.ticketing;
 
+import com.learning.supportagent.agent.AgentProperties;
 import com.learning.supportagent.ticketing.analysis.AnalysisService;
 import com.learning.supportagent.ticketing.login.AppUserRepository;
+import com.learning.supportagent.ticketing.suggestion.SavedSuggestion;
 import com.learning.supportagent.ticketing.suggestion.SuggestionService;
 import java.util.List;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -29,12 +31,15 @@ public class TicketController {
 
     private final SuggestionService suggestions;
 
+    private final double minScore;
+
     public TicketController(TicketService service, AppUserRepository users, AnalysisService analyses,
-                            SuggestionService suggestions) {
+                            SuggestionService suggestions, AgentProperties properties) {
         this.service = service;
         this.users = users;
         this.analyses = analyses;
         this.suggestions = suggestions;
+        this.minScore = properties.search().minScore();
     }
 
     /**
@@ -62,7 +67,7 @@ public class TicketController {
         return "tickets";
     }
 
-    /** Shows one ticket with its emails, the AI analysis and the form to work on it. */
+    /** Shows one ticket with its emails, what the AI found out, and the form to work on it. */
     @GetMapping("/tickets/{id}")
     String details(@PathVariable long id, Model model) {
         Ticket ticket = existing(id);
@@ -98,7 +103,12 @@ public class TicketController {
         model.addAttribute("ticket", ticket);
         model.addAttribute("messages", service.followUpsOf(ticket));
         model.addAttribute("analysis", analyses.of(ticket).orElse(null));
-        model.addAttribute("suggestion", suggestions.of(ticket).orElse(null));
+        SavedSuggestion suggestion = suggestions.of(ticket).orElse(null);
+        model.addAttribute("suggestion", suggestion);
+        // The original solution is shown next to the fix, because the AI can change its meaning.
+        model.addAttribute("source", suggestion == null || suggestion.getSourceTicket() == null
+                ? null : service.findByNumber(suggestion.getSourceTicket()).orElse(null));
+        model.addAttribute("minScore", minScore);
         model.addAttribute("form", form);
         model.addAttribute("error", error);
         model.addAttribute("statuses", TicketStatus.values());
