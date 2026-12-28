@@ -10,15 +10,21 @@ import static org.mockito.Mockito.when;
 
 import com.learning.supportagent.TestDatabase;
 import com.learning.supportagent.agent.AgentProperties;
+import com.learning.supportagent.agent.Category;
 import com.learning.supportagent.agent.SuggestedFix;
 import com.learning.supportagent.knowledge.TicketIndexer;
+import com.learning.supportagent.rules.TeamRules;
 import com.learning.supportagent.ticketing.Ticket;
 import com.learning.supportagent.ticketing.TicketForm;
 import com.learning.supportagent.ticketing.TicketRepository;
 import com.learning.supportagent.ticketing.TicketService;
 import com.learning.supportagent.ticketing.TicketStatus;
+import com.learning.supportagent.ticketing.analysis.SavedAnalysisRepository;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +55,13 @@ class SuggestionServiceTests {
 
     @Autowired
     private SavedSuggestionRepository suggestions;
+
+    /** The team of OUTAGE is called "Team OUTAGE", and so on. */
+    private static final TeamRules TEAMS = new TeamRules(Arrays.stream(Category.values())
+            .collect(Collectors.toMap(Function.identity(), category -> "Team " + category)));
+
+    @Autowired
+    private SavedAnalysisRepository analyses;
 
     @Autowired
     private TicketRepository tickets;
@@ -85,17 +98,19 @@ class SuggestionServiceTests {
         assertThat(saved().getState()).isEqualTo(SuggestionState.SUGGESTED);
         assertThat(saved().getSourceTicket()).isEqualTo("TKT-924");
         assertThat(saved().getFix()).isEqualTo("Check if the disk is full.");
+        assertThat(saved().getTeam()).isNull();
         verify(suggester, times(1)).suggest(any());
     }
 
     @Test
-    void remembersThatNothingIsSimilar() {
+    void givesTicketToTeamWhenNothingIsSimilar() {
         analyzed("DONE");
         when(suggester.suggest(any())).thenReturn(Optional.empty());
 
         run(Duration.ZERO, 3);
 
         assertThat(saved().getState()).isEqualTo(SuggestionState.NO_MATCH);
+        assertThat(saved().getTeam()).isEqualTo("Team OUTAGE");
         verify(suggester, times(1)).suggest(any());
     }
 
@@ -111,12 +126,13 @@ class SuggestionServiceTests {
 
     /** With the real model, a "thank you" got a repair suggestion before this rule. */
     @Test
-    void ignoresEmailWithoutProblem() {
+    void givesEmailWithoutProblemToTeamWithoutAskingTheAi() {
         analyzed("DONE", "OTHER");
 
         run(Duration.ZERO, 1);
 
         verifyNoInteractions(suggester);
+        assertThat(saved().getTeam()).isEqualTo("Team OTHER");
     }
 
     @Test
@@ -148,18 +164,20 @@ class SuggestionServiceTests {
 
         run(Duration.ofMinutes(1), 2);
         assertThat(saved().getState()).isEqualTo(SuggestionState.WAITING);
+        assertThat(saved().getTeam()).isNull();
         verify(suggester, times(1)).suggest(any()); // the pause is not over
 
         database.sql("UPDATE ticket_suggestions SET next_try_at = now()").update();
         run(Duration.ZERO, 5);
 
         assertThat(saved().getState()).isEqualTo(SuggestionState.FAILED);
+        assertThat(saved().getTeam()).isEqualTo("Team OUTAGE");
         verify(suggester, times(3)).suggest(any());
     }
 
     /** Lets the timer "tick" several times. */
     private void run(Duration retryDelay, int times) {
-        SuggestionService service = new SuggestionService(suggester, suggestions, indexer,
+        SuggestionService service = new SuggestionService(suggester, suggestions, analyses, indexer, TEAMS,
                 new AgentProperties(null, new AgentProperties.Analysis(3, retryDelay), null));
         for (int i = 0; i < times; i++) {
             service.suggestNext();

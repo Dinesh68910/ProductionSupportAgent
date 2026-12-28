@@ -2,6 +2,7 @@ package com.learning.supportagent.ticketing;
 
 import com.learning.supportagent.ticketing.analysis.AnalysisService;
 import com.learning.supportagent.ticketing.login.AppUserRepository;
+import com.learning.supportagent.ticketing.suggestion.SuggestionService;
 import java.util.List;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
@@ -26,10 +27,14 @@ public class TicketController {
 
     private final AnalysisService analyses;
 
-    public TicketController(TicketService service, AppUserRepository users, AnalysisService analyses) {
+    private final SuggestionService suggestions;
+
+    public TicketController(TicketService service, AppUserRepository users, AnalysisService analyses,
+                            SuggestionService suggestions) {
         this.service = service;
         this.users = users;
         this.analyses = analyses;
+        this.suggestions = suggestions;
     }
 
     /**
@@ -50,6 +55,7 @@ public class TicketController {
                 : service.list(status, page);
         model.addAttribute("tickets", tickets);
         model.addAttribute("analyses", analyses.ofAll(tickets.getContent()));
+        model.addAttribute("suggestions", suggestions.ofAll(tickets.getContent()));
         model.addAttribute("statuses", TicketStatus.values());
         model.addAttribute("status", searching ? null : status);
         model.addAttribute("number", number.strip());
@@ -92,6 +98,7 @@ public class TicketController {
         model.addAttribute("ticket", ticket);
         model.addAttribute("messages", service.followUpsOf(ticket));
         model.addAttribute("analysis", analyses.of(ticket).orElse(null));
+        model.addAttribute("suggestion", suggestions.of(ticket).orElse(null));
         model.addAttribute("form", form);
         model.addAttribute("error", error);
         model.addAttribute("statuses", TicketStatus.values());

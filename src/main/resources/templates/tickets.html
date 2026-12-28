@@ -43,7 +43,8 @@
                     <span th:case="'MANUAL_REVIEW'" class="status MANUAL_REVIEW">Manual review</span>
                     <span th:case="*" th:text="${ticket.status.name() == 'RESOLVED'} ? 'Not analyzed' : 'Waiting'">Waiting</span>
                 </td>
-                <td th:text="${ticket.assignee?.name} ?: 'Nobody'">Nobody</td>
+                <!-- The person; without one, the team that was chosen for the ticket. -->
+                <td th:text="${ticket.assignee?.name} ?: (${suggestions.get(ticket.id)?.team} ?: 'Nobody')">Nobody</td>
                 <td class="short" th:text="${#temporals.format(ticket.createdAt, 'dd MMM yyyy, HH:mm')}">Date</td>
             </tr>
             </tbody>

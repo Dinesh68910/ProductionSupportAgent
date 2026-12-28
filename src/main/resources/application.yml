@@ -58,6 +58,16 @@ agent:
     max-results: 5         # how many similar tickets to return (top-K)
     min-score: 0.65        # measured in step 8.4 with RealSearchTests; measure again after a change of the model
 
+# Which team gets a ticket when the AI has no fix to suggest, read by TeamRules. Every category needs a team.
+team-rules:
+  teams:
+    OUTAGE: Infrastructure Team
+    ACCESS: Access Team
+    DATA: Database Team
+    BUG: Application Team
+    QUESTION: Support Desk
+    OTHER: Support Desk
+
 # The test mailbox, read by InboxProperties.
 inbox:
   enabled: true            # false = start without connecting to the mailbox

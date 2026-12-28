@@ -4,8 +4,8 @@
 |---|---|
 | 9.1 Suggest a fix from similar solved tickets (RAG) | Done |
 | 9.2 Check that the AI used a ticket that was really found | Done |
-| 9.3 No similar ticket: assign a team | Next |
-| 9.4 Search as a tool: agent compared with our fixed workflow | |
+| 9.3 No similar ticket: assign a team | Done |
+| 9.4 Search as a tool: agent compared with our fixed workflow | Next |
 
 ---
 
@@ -189,7 +189,7 @@ The model sometimes copies words from the example in the prompt into its answer.
 
 - One suggestion per ticket. Follow-up emails and newly solved tickets do not start a new one. To ask again:
   `DELETE FROM ticket_suggestions WHERE ticket_id = 1005;`
-- A real problem that the analysis wrongly calls OTHER gets no suggestion.
+- A real problem that the analysis wrongly calls OTHER gets no suggestion. Since step 9.3, it gets a team.
 - The texts are English; other languages need more tokens and may not fit completely.
 
 ## Try it yourself
@@ -320,3 +320,138 @@ temperature 0: "Paid two times by mistake" was wrong in step 9.1 and in one run 
 3. **Is every saved suggestion right now?** No. Only its source is real; the text can still be wrong.
 4. **What happens after three refused answers?** The state is `FAILED` and no suggestion is shown; a person works on
    the ticket without it.
+
+---
+
+# Step 9.3: No fix, so a team
+
+## Goal
+
+If the AI has no fix to suggest, the ticket goes to a team. A simple table in the configuration decides which one:
+
+| Category (chosen by the AI in Task 7) | Team (chosen by our rule) |
+|---|---|
+| OUTAGE | Infrastructure Team |
+| ACCESS | Access Team |
+| DATA | Database Team |
+| BUG | Application Team |
+| QUESTION, OTHER | Support Desk |
+
+The team names are invented. Change them in `application.yml` under `team-rules` and restart the app.
+
+## Run it
+
+Start the app and send an email about something that no old ticket describes, such as "The VPN client does not
+connect from home". The log shows:
+
+```text
+TKT-1002: analyzed, ACCESS, MEDIUM
+TKT-1002: no fix to suggest, given to Access Team
+```
+
+The team is shown in the ticket list ("Assigned to") and on the ticket page ("AI analysis"). As soon as a person is
+assigned, the list shows this person instead.
+
+```sql
+SELECT ticket_id, state, team, source_ticket FROM ticket_suggestions ORDER BY ticket_id;
+```
+
+## Flow
+
+```text
+SuggestionService.suggestNext()
+        |
+        |  category from the analysis, and its team: TeamRules.teamFor(category)
+        |
+        |-- category OTHER ------------------------------> NO_MATCH   + team   (no AI is asked)
+        |
+        |-- FixSuggester.suggest(ticket)
+                |-- a fix -------------------------------> SUGGESTED  + fix    (no team)
+                |-- no similar solved ticket ------------> NO_MATCH   + team
+                |-- the third try failed ----------------> FAILED     + team
+        |
+TicketController --> SuggestionService.of / ofAll --> team on the pages
+```
+
+## Classes and methods
+
+| Class or file | Job |
+|---|---|
+| `TeamRules` (new) | The table category -> team |
+| `application.yml`, `team-rules` | The values of the table |
+| `V8__add_team.sql` (new) | The column `team` |
+| `SuggestionService`, `SavedSuggestion` | Save the team when there is no fix |
+| `TicketController`, `ticket.html`, `tickets.html` | Show the team |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `TeamRules` (constructor) | Every category needs a team | Table | - | Spring, at the start | The app does not start and names the missing category |
+| `TeamRules.teamFor` | Finds the team | Category | Name | `SuggestionService` | - |
+| `SavedSuggestion.noMatch`, `giveUp` | Remember the team | Name | - | `SuggestionService` | - |
+| `SuggestionService.of`, `ofAll` | Read saved results for the pages | Ticket, tickets | Suggestion or team | `TicketController` | Database off |
+
+| Test class | Proves |
+|---|---|
+| `TeamRulesTests` | The rules are read, can be replaced, and may not be incomplete |
+| `SuggestionServiceTests` | When a ticket gets a team, and when not |
+| `TicketControllerTests` | The team is shown until a person is assigned |
+
+## Real result
+
+The 10 test emails without a matching old ticket, with both real models:
+
+| Email | Category | Result |
+|---|---|---|
+| Printer on the second floor | OUTAGE | Infrastructure Team |
+| VPN from home | ACCESS | Access Team |
+| Order for a new laptop | QUESTION | Support Desk |
+| No sound in my headset | ACCESS | Access Team: **wrong**, nobody lacks a login or permission |
+| Office address on the website | OTHER | Support Desk |
+| Report a possible fraud | QUESTION | **Wrong fix** from TKT-930 instead of a team (known from step 9.1) |
+| Brochure in Tamil | QUESTION | Support Desk |
+| Training for new underwriters | QUESTION | Support Desk |
+| Many thanks | OTHER | Support Desk |
+| New column in the reinsurance list | QUESTION | Support Desk |
+
+In my judgement 8 of the 9 teams fit. The rule itself is never wrong; it follows the category. **A wrong category
+gives a wrong team.** Task 11 measures this with new emails.
+
+## Decisions worth knowing
+
+1. **No AI chooses the team.** The table is free, fast, always the same, and every person can read it.
+2. **The team is not the assignee.** The assignee is one person with a login, and only an admin chooses them.
+3. **OTHER gets a team too.** Before, such a ticket got nothing, and a wrongly sorted problem could be forgotten.
+4. **The name is saved with the ticket.** If the table changes later, old tickets keep their team.
+5. **V8 deletes the rows NO_MATCH and FAILED.** They contain no fix. The app handles these tickets again and adds the
+   team. Suggested fixes stay.
+
+## AI topics covered
+
+### 1. Use the AI only where it is needed
+Reading free text is hard for rules, so the AI finds the category. "Which team does DATA problems?" is a fact about the
+company. The model cannot know it, and a table needs no model.
+**In the code:** `SuggestionService.suggest` uses both
+
+### 2. Errors travel through the steps
+email -> category (AI) -> team (rule). Each step trusts the one before. To improve the teams, improve the category.
+
+### 3. Fallback
+"I have no answer" must also lead somewhere. Here it leads to people. A system that always answers must invent things.
+
+## Limits
+
+- Manual review tickets have no category, so they get no team. The pages show "Manual review".
+- A ticket with a suggested fix has no team. What happens when a person rejects the fix is part of Task 10.
+- The team cannot be changed on the page, and it gets no email.
+
+## Try it yourself
+
+1. Change `DATA` to `Reports Team`, restart, and send sample emails until a DATA ticket finds no match.
+2. Delete the line `BUG` under `team-rules` and start the app. What does it say?
+
+## Check yourself
+
+1. **Does the AI choose the team?** No. It chooses the category; Java looks up the team.
+2. **Why does the app refuse to start when a team is missing?** You notice it at once, not weeks later with a lost ticket.
+3. **A headset problem went to the Access Team. Where is the mistake?** In the category, not in the rule.
+4. **Which tickets get no team?** Those with a suggested fix, those in manual review, and resolved ones.

@@ -49,6 +49,9 @@
                     <dt>Urgency</dt><dd th:text="${analysis.urgency}">HIGH</dd>
                     <dt>Error</dt><dd th:text="${analysis.error.isEmpty()} ? 'None' : ${analysis.error}">502</dd>
                     <dt>Summary</dt><dd th:text="${analysis.summary}">Summary</dd>
+                    <th:block th:if="${suggestion?.team != null}">
+                        <dt>Team</dt><dd th:text="${suggestion.team}">Database Team</dd>
+                    </th:block>
                 </dl>
                 <p class="help">Written by AI. It can be wrong.</p>
             </th:block>

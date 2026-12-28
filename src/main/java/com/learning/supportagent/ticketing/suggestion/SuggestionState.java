@@ -9,9 +9,9 @@ public enum SuggestionState {
     /** The model suggested a fix. It can be wrong. */
     SUGGESTED,
 
-    /** No solved ticket is similar enough, so there is nothing to suggest. */
+    /** No solved ticket is similar enough, so a team works on the ticket. */
     NO_MATCH,
 
-    /** The AI failed too often. */
+    /** The AI failed too often, so a team works on the ticket. */
     FAILED
 }

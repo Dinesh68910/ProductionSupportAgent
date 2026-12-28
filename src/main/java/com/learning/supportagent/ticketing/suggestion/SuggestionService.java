@@ -1,17 +1,27 @@
 package com.learning.supportagent.ticketing.suggestion;
 
 import com.learning.supportagent.agent.AgentProperties;
+import com.learning.supportagent.agent.Category;
 import com.learning.supportagent.agent.SuggestedFix;
 import com.learning.supportagent.knowledge.TicketIndexer;
+import com.learning.supportagent.rules.TeamRules;
 import com.learning.supportagent.ticketing.Ticket;
+import com.learning.supportagent.ticketing.analysis.SavedAnalysisRepository;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
-/** Gets a suggestion for each analyzed ticket and saves it. Decides what happens when the AI fails. */
+/**
+ * Gets a suggestion for each analyzed ticket and saves it. If there is none, the ticket goes to a team.
+ */
 @Service
 public class SuggestionService {
 
@@ -19,14 +29,19 @@ public class SuggestionService {
 
     private final FixSuggester suggester;
     private final SavedSuggestionRepository suggestions;
+    private final SavedAnalysisRepository analyses;
     private final TicketIndexer indexer;
+    private final TeamRules teams;
     private final AgentProperties.Analysis settings;
 
     public SuggestionService(FixSuggester suggester, SavedSuggestionRepository suggestions,
-                             TicketIndexer indexer, AgentProperties properties) {
+                             SavedAnalysisRepository analyses, TicketIndexer indexer, TeamRules teams,
+                             AgentProperties properties) {
         this.suggester = suggester;
         this.suggestions = suggestions;
+        this.analyses = analyses;
         this.indexer = indexer;
+        this.teams = teams;
         this.settings = properties.analysis(); // the same tries and pauses as for the analysis
     }
 
@@ -42,28 +57,47 @@ public class SuggestionService {
         }
     }
 
-    /** Asks for a suggestion once, and saves the result or the failure. */
+    /** Returns the suggestion or the team of a ticket, or empty if the ticket still waits for it. */
+    public Optional<SavedSuggestion> of(Ticket ticket) {
+        return suggestions.findById(ticket.getId());
+    }
+
+    /**
+     * Returns the suggestions of several tickets with one database query.
+     *
+     * @return the suggestions by ticket id; tickets that still wait are missing
+     */
+    public Map<Long, SavedSuggestion> ofAll(Collection<Ticket> tickets) {
+        List<Long> ids = tickets.stream().map(Ticket::getId).toList();
+        return suggestions.findAllById(ids).stream()
+                .collect(Collectors.toMap(SavedSuggestion::getTicketId, Function.identity()));
+    }
+
+    /** Asks for a suggestion once, and saves the fix, the team or the failure. */
     private void suggest(Ticket ticket) {
-        SavedSuggestion suggestion = suggestions.findById(ticket.getId())
-                .orElseGet(() -> new SavedSuggestion(ticket.getId()));
+        SavedSuggestion suggestion = of(ticket).orElseGet(() -> new SavedSuggestion(ticket.getId()));
+        Category category = analyses.findById(ticket.getId()).orElseThrow().getCategory();
+        String team = teams.teamFor(category);
         try {
-            Optional<SuggestedFix> answer = suggester.suggest(ticket);
-            answer.ifPresentOrElse(suggestion::suggested, suggestion::noMatch);
+            // OTHER, such as a "thank you", has nothing to fix. With the AI, it got a repair suggestion.
+            Optional<SuggestedFix> answer = category == Category.OTHER
+                    ? Optional.empty() : suggester.suggest(ticket);
+            answer.ifPresentOrElse(suggestion::suggested, () -> suggestion.noMatch(team));
             // Inside "try": an answer that the database refuses is a failure of the AI as well.
             suggestions.save(suggestion);
             log.info("{}: {}", ticket.getNumber(), answer
                     .map(found -> "fix suggested from " + found.ticket())
-                    .orElse("no similar solved ticket"));
+                    .orElse("no fix to suggest, given to " + team));
         } catch (RuntimeException e) {
-            saveFailure(ticket, suggestion, e);
+            saveFailure(ticket, suggestion, team, e);
         }
     }
 
-    /** Plans another try, or gives up after the last one. */
-    private void saveFailure(Ticket ticket, SavedSuggestion suggestion, RuntimeException cause) {
+    /** Plans another try, or gives the ticket to the team after the last one. */
+    private void saveFailure(Ticket ticket, SavedSuggestion suggestion, String team, RuntimeException cause) {
         suggestion.tryAgainAt(Instant.now().plus(settings.retryDelay()));
         if (suggestion.getFailures() >= settings.maxTries()) {
-            suggestion.giveUp();
+            suggestion.giveUp(team);
         }
         suggestions.save(suggestion);
         log.warn("{} has no suggestion, try {} of {}, now {}: {}", ticket.getNumber(),

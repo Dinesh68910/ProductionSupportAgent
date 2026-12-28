@@ -20,6 +20,7 @@ import com.learning.supportagent.agent.Urgency;
 import com.learning.supportagent.ticketing.analysis.AnalysisService;
 import com.learning.supportagent.ticketing.login.AppUser;
 import com.learning.supportagent.ticketing.login.AppUserRepository;
+import com.learning.supportagent.ticketing.suggestion.SuggestionService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,9 @@ class TicketControllerTests {
 
     @Autowired
     private AnalysisService analyses;
+
+    @Autowired
+    private SuggestionService suggestions;
 
     @MockitoBean
     private EmailAnalyst model;
@@ -177,6 +181,25 @@ class TicketControllerTests {
         open("/tickets").andExpect(content().string(containsString("OUTAGE, HIGH")));
         open(page).andExpect(content().string(containsString("The &lt;b&gt;payment page&lt;/b&gt; is down.")))
                 .andExpect(content().string(containsString("Written by AI. It can be wrong.")));
+    }
+
+    /** The category OTHER goes to its team without a call to a model. An assigned person comes first. */
+    @Test
+    void showsTeamUntilSomebodyIsAssigned() throws Exception {
+        when(model.analyze(any(), any())).thenReturn(
+                new TicketAnalysis(Category.OTHER, Urgency.LOW, "none", "The person says thanks."));
+        analyses.analyzeNext();
+        // The resolved ticket needs numbers from the real embedding model, and suggestions wait for them.
+        service.update(newTicket.getId() + 1, new TicketForm(1, TicketStatus.NEW, null, null));
+        suggestions.suggestNext();
+
+        open("/tickets").andExpect(content().string(containsString("Support Desk")));
+        open("/tickets/" + newTicket.getId()).andExpect(content().string(containsString("Support Desk")));
+
+        String personId = users.save(new AppUser("roja.test@example.com", "Roja Test", "hash")).getId().toString();
+        save("dinesh@example.com", "0", "IN_PROGRESS", personId, "");
+        open("/tickets").andExpect(content().string(containsString("Roja Test")))
+                .andExpect(content().string(not(containsString("Support Desk"))));
     }
 
     @Test

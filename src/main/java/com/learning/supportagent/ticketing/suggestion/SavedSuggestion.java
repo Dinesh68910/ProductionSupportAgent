@@ -25,6 +25,9 @@ public class SavedSuggestion {
     private String sourceTicket;
     private String fix;
 
+    /** The team that works on the ticket if there is no fix, or null. */
+    private String team;
+
     /** Only for JPA, which creates an empty object and then fills it from the row. */
     protected SavedSuggestion() {
     }
@@ -37,31 +40,33 @@ public class SavedSuggestion {
 
     /** Keeps the answer of the model. */
     void suggested(SuggestedFix answer) {
-        change(SuggestionState.SUGGESTED, null, answer.ticket(), answer.fix());
+        change(SuggestionState.SUGGESTED, null, answer.ticket(), answer.fix(), null);
     }
 
-    /** Remembers that no solved ticket is similar. */
-    void noMatch() {
-        change(SuggestionState.NO_MATCH, null, null, null);
+    /** Hands the ticket to a team, because no solved ticket is similar. */
+    void noMatch(String team) {
+        change(SuggestionState.NO_MATCH, null, null, null, team);
     }
 
     /** Counts a failed try, and plans the next one. */
     void tryAgainAt(Instant time) {
         failures++;
-        change(SuggestionState.WAITING, time, null, null);
+        change(SuggestionState.WAITING, time, null, null, null);
     }
 
-    /** Stops trying. */
-    void giveUp() {
-        change(SuggestionState.FAILED, null, null, null);
+    /** Stops trying, and hands the ticket to a team. */
+    void giveUp(String team) {
+        change(SuggestionState.FAILED, null, null, null, team);
     }
 
     /** Sets all fields together, so that nothing from an earlier state is left. */
-    private void change(SuggestionState state, Instant nextTryAt, String sourceTicket, String fix) {
+    private void change(SuggestionState state, Instant nextTryAt, String sourceTicket, String fix,
+                        String team) {
         this.state = state;
         this.nextTryAt = nextTryAt;
         this.sourceTicket = sourceTicket;
         this.fix = fix;
+        this.team = team;
     }
 
     public Long getTicketId() {
@@ -82,5 +87,9 @@ public class SavedSuggestion {
 
     public String getFix() {
         return fix;
+    }
+
+    public String getTeam() {
+        return team;
     }
 }

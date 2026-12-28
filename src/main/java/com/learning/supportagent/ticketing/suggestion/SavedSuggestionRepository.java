@@ -12,8 +12,7 @@ public interface SavedSuggestionRepository extends JpaRepository<SavedSuggestion
 
     /**
      * Finds the tickets that need a suggestion now, oldest first. The analysis must be done: this way a
-     * harmful email, which goes to manual review, never gets here. The category OTHER, such as a
-     * "thank you", has nothing to fix.
+     * harmful email, which goes to manual review, never gets here.
      *
      * @param now   the current time
      * @param limit how many tickets to return at most
@@ -24,7 +23,6 @@ public interface SavedSuggestionRepository extends JpaRepository<SavedSuggestion
             left join SavedSuggestion suggestion on suggestion.ticketId = ticket.id
             where ticket.status <> TicketStatus.RESOLVED
               and analysis.state = AnalysisState.DONE
-              and analysis.category <> Category.OTHER
               and (suggestion.ticketId is null
                    or (suggestion.state = SuggestionState.WAITING and suggestion.nextTryAt <= :now))
             order by ticket.id
