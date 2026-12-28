@@ -4,7 +4,7 @@
 |---|---|
 | 10.1 Show the suggestion, the old ticket and the match score | Done |
 | 10.2 Approve and Reject buttons | Done |
-| 10.3 Approved solutions are found by later searches | Next |
+| 10.3 Approved solutions are found by later searches | Done |
 
 ---
 
@@ -228,3 +228,105 @@ People get used to a good AI and approve without checking. The original solution
 1. **Does Approve repair anything?** No. It saves a decision. A person does the work.
 2. **Why does the row get a lock?** So that two decisions at the same moment cannot both be saved.
 3. **Why keep rejected fixes?** To measure how good the suggestions are.
+
+---
+
+# Step 10.3: Learn from solved tickets
+
+## Goal
+
+A solution that worked is found the next time. The agent gets better with use, **without training a model**.
+
+Most of this existed: since step 8.3, every ticket that is set to Resolved becomes searchable. New in this step:
+
+1. After "Approve", the fix appears in the "Solution" box as a **draft**.
+2. The unchanged text of the AI is **refused** as a solution.
+
+## Run it: teach the agent something new
+
+1. Send an email about something that no old ticket describes:
+   *"VPN from home: The VPN client does not connect. It stops at 80 percent."* The ticket gets a team, but no fix.
+2. Open the ticket, write a solution, choose Resolved and save:
+   *"The certificate of the VPN client had expired. Installed the new certificate and restarted the client."*
+3. Wait about 10 seconds (`check-interval` of the index).
+4. Send another email in other words:
+   *"No connection to the office: I am at home and cannot reach the company network."*
+
+The real result:
+
+| Ticket | Result |
+|---|---|
+| 1. VPN from home | No similar ticket, Infrastructure Team |
+| 2. No connection to the office | Fix from **TKT-1001**, score 0.79: "Check if the VPN client is hanging at 80 percent. If so, restart the client and verify the certificate is up to date." |
+
+The second email never says "certificate". The agent knows it only from the solution that a person wrote.
+
+## Flow
+
+```text
+        +--> email --> search in solved tickets --> suggested fix
+        |                                              |
+        |                                       Approve or Reject
+        |                                              |
+        |                                 a person does the work and writes
+        |                                 the solution (draft = approved fix)
+        |                                              |
+   IndexJob: the problem becomes numbers <------ status Resolved
+```
+
+Not only approved tickets come back into the search, but **every resolved ticket**. The most useful ones are those
+where the AI had no answer or was wrong: they teach something new.
+
+## Classes and methods
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `SuggestionService.approvedFix` | The draft for the solution | Ticket | Fix, or empty | `TicketController.formWithDraft` | - |
+| `SuggestionService.isOnlyTheFix` | Is the solution only the text of the AI? | Ticket, solution | true or false | `TicketController.save` | - |
+| `TicketController.formWithDraft` | Fills the form | Ticket | `TicketForm` | `details` | - |
+
+`EmailToTicketTests` now tests the whole circle: email, ticket, analysis, suggestion, solved, and the next email gets
+this solution. `TicketControllerTests` tests the draft and the refusal.
+
+## Decisions worth knowing
+
+1. **Approved is not solved.** The search finds a ticket only when it is Resolved, so when somebody did the work.
+2. **The solution must come from a person.** "Check if the disk is full" is a guess. "The disk was full, deleted old
+   logs" is knowledge.
+3. **The draft is not saved.** It is only text in the box until you press Save.
+
+## AI topics covered
+
+### 1. A knowledge base that grows
+We did not change the model. It is the same `qwen2.5:3b` as before. Only the texts that we give it became better.
+
+| | RAG (our way) | Fine-tuning (training) |
+|---|---|---|
+| New knowledge is used | After seconds | After a new training |
+| Needs | One more row in the database | Many examples, a strong graphics card |
+| Wrong knowledge | Correct the ticket | Train again |
+| You can see the source | Yes | No |
+
+### 2. An AI should not learn from itself
+If texts of the AI are saved as solutions, the next suggestion is made from a guess, and the one after that from a
+guess about a guess. Small mistakes grow. That is why a person writes the solution.
+
+### 3. The quality of the solutions decides
+"Fixed" as a solution helps nobody, and also not the AI. What was wrong, and what was done: both belong in the text.
+
+## Limits
+
+- The check only refuses the **unchanged** text. Changing one word is enough to pass it. It is a reminder, not a wall.
+- If the same problem is solved ten times, these ten tickets fill all 5 places of the search result.
+- If a solution becomes outdated, nobody notices automatically. Correct the old ticket; the next search uses the new text.
+
+## Try it yourself
+
+1. Do the VPN example above, then set the first ticket back to "In progress" and send a third email. What happens?
+2. Approve a fix and try to resolve the ticket without changing the text.
+
+## Check yourself
+
+1. **Did the model learn anything?** No. The database did.
+2. **When is a solution found by the search?** When its ticket is Resolved and has its embedding, after some seconds.
+3. **Why not save the approved fix automatically as the solution?** It says what to check, not what was really wrong.

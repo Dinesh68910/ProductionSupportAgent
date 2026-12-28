@@ -92,6 +92,31 @@ public class SuggestionService {
         log.info("{}: fix {} by user {}", ticket.getNumber(), decision, person.getId());
     }
 
+    /** Returns the fix of a ticket if an admin has approved it. It is a draft for the solution. */
+    public Optional<String> approvedFix(Ticket ticket) {
+        return of(ticket)
+                .filter(suggestion -> suggestion.getDecision() == Decision.APPROVED)
+                .map(SavedSuggestion::getFix);
+    }
+
+    /**
+     * Tells whether a solution is only the text of the AI, without any change. Such a text says what to
+     * check, not what was done. Later searches would find it, and the AI would learn from its own guess.
+     *
+     * @param solution what the admin typed; may be null
+     */
+    public boolean isOnlyTheFix(Ticket ticket, String solution) {
+        return solution != null && of(ticket)
+                .map(SavedSuggestion::getFix)
+                .filter(fix -> inOneLine(fix).equals(inOneLine(solution)))
+                .isPresent();
+    }
+
+    /** Browsers send line breaks in another form, so all white space counts as one space. */
+    private static String inOneLine(String text) {
+        return text.strip().replaceAll("\\s+", " ");
+    }
+
     /** Finds the team for the category that the AI chose in the analysis. */
     private String teamOf(Ticket ticket) {
         return teams.teamFor(analyses.findById(ticket.getId()).orElseThrow().getCategory());

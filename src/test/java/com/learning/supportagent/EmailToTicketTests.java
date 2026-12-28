@@ -15,9 +15,11 @@ import com.learning.supportagent.agent.TicketAnalysis;
 import com.learning.supportagent.agent.Urgency;
 import com.learning.supportagent.knowledge.TicketEmbeddingRepository;
 import com.learning.supportagent.ticketing.Ticket;
+import com.learning.supportagent.ticketing.TicketForm;
 import com.learning.supportagent.ticketing.TicketMessage;
 import com.learning.supportagent.ticketing.TicketMessageRepository;
 import com.learning.supportagent.ticketing.TicketRepository;
+import com.learning.supportagent.ticketing.TicketService;
 import com.learning.supportagent.ticketing.TicketStatus;
 import com.learning.supportagent.ticketing.analysis.AnalysisState;
 import com.learning.supportagent.ticketing.analysis.SavedAnalysis;
@@ -127,6 +129,9 @@ class EmailToTicketTests {
     private SavedSuggestionRepository suggestions;
 
     @Autowired
+    private TicketService ticketService;
+
+    @Autowired
     private JdbcClient database;
 
     /** Starts the fake mail server before Spring, and tells Spring its ports. */
@@ -149,7 +154,8 @@ class EmailToTicketTests {
      * is added to the first ticket. All this happens while both models hang, so a slow AI does not stop
      * the emails. When the models answer at last, both tickets get their analysis, and an old solved
      * ticket gets its embedding. Then the search finds this old ticket, and its solution reaches the
-     * model that suggests a fix.
+     * model that suggests a fix. At the end, the first ticket is solved as well, and the solution of
+     * this ticket reaches the model for the next email.
      */
     @Test
     void createsOneTicketAndOneReplyPerEmail() throws Exception {
@@ -208,6 +214,12 @@ class EmailToTicketTests {
         assertThat(suggestion.getState()).isEqualTo(SuggestionState.SUGGESTED);
         assertThat(suggestion.getSourceTicket()).isEqualTo("TKT-901");
         assertThat(suggestion.getFix()).contains("Error 502", "Solution: Done");
+
+        ticketService.update(1001L, new TicketForm(0, TicketStatus.RESOLVED, null, "Cleaned the disk"));
+        send("ravi@example.com", "Cannot pay", "Error 502 again");
+        await().atMost(20, SECONDS).until(() -> suggestions.count() == 3);
+        assertThat(suggestions.findAll()).last().extracting(SavedSuggestion::getFix).asString()
+                .contains("Error 502 again", "Ticket TKT-1001", "Solution: Cleaned the disk");
     }
 
     /** Sends an email to the fake mailbox and returns its message ID. */

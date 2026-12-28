@@ -74,7 +74,15 @@ public class TicketController {
     @GetMapping("/tickets/{id}")
     String details(@PathVariable long id, Model model) {
         Ticket ticket = existing(id);
-        return detailsPage(ticket, TicketForm.of(ticket), null, model);
+        return detailsPage(ticket, formWithDraft(ticket), null, model);
+    }
+
+    /** Fills the form. If the ticket has no solution yet, the approved fix is a draft. It is not saved. */
+    private TicketForm formWithDraft(Ticket ticket) {
+        TicketForm form = TicketForm.of(ticket);
+        String solution = form.solution() != null ? form.solution()
+                : suggestions.approvedFix(ticket).orElse(null);
+        return new TicketForm(form.version(), form.status(), form.assigneeId(), solution);
     }
 
     /**
@@ -83,9 +91,13 @@ public class TicketController {
      */
     @PostMapping("/tickets/{id}")
     String save(@PathVariable long id, TicketForm form, Model model) {
-        existing(id);
+        Ticket ticket = existing(id);
         String error;
         try {
+            if (form.status() == TicketStatus.RESOLVED && suggestions.isOnlyTheFix(ticket, form.solution())) {
+                throw new TicketChangeRefusedException("Not saved: the solution is still the text of the AI. "
+                        + "Write what was really wrong and what you did.");
+            }
             service.update(id, form);
             return "redirect:/tickets/" + id + "?saved"; // F5 then does not send the form again
         } catch (TicketChangeRefusedException e) {

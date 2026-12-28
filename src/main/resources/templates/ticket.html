@@ -115,7 +115,8 @@
             <label for="solution">Solution</label>
             <textarea id="solution" name="solution" rows="8" aria-describedby="solution-help"
                       th:text="${form.solution}"></textarea>
-            <p id="solution-help" class="help">Required when the status is Resolved.</p>
+            <p id="solution-help" class="help">Required when the status is Resolved. Write what was wrong and what you did: later suggestions use this text.
+                <strong th:if="${suggestion?.fix != null and form.solution == suggestion.fix}">This is a draft from the approved fix. Please change it.</strong></p>
             <button type="submit">Save</button>
         </form>
         </div>

@@ -254,6 +254,29 @@ class TicketControllerTests {
                 .andExpect(content().string(containsString("Roja Test has already decided")));
     }
 
+    /** The approved fix is only a draft. The AI must not learn from its own text. */
+    @Test
+    void approvedFixIsDraftThatMustBeChanged() throws Exception {
+        when(model.analyze(any(), any())).thenReturn(
+                new TicketAnalysis(Category.DATA, Urgency.MEDIUM, "none", "A report is empty."));
+        analyses.analyzeNext();
+        saveSuggestion("TKT-12");
+        users.save(new AppUser("roja.test@example.com", "Roja Test", "hash"));
+        String page = "/tickets/" + newTicket.getId();
+        String draft = "Check &lt;b&gt;the password&lt;/b&gt;.</textarea>";
+        open(page).andExpect(content().string(not(containsString(draft))));
+
+        decide("roja.test@example.com", "APPROVED");
+        open(page).andExpect(content().string(containsString(draft)))
+                .andExpect(content().string(containsString("This is a draft")));
+
+        save("roja.test@example.com", "0", "RESOLVED", "", "Check <b>the\r\npassword</b>. ")
+                .andExpect(content().string(containsString("still the text of the AI")));
+        save("roja.test@example.com", "0", "RESOLVED", "", "The password was old. Set a new one.")
+                .andExpect(redirectedUrl(page + "?saved"));
+        open(page).andExpect(content().string(containsString("The password was old. Set a new one.</textarea>")));
+    }
+
     @Test
     void refusesUnknownDecision() throws Exception {
         decide("dinesh@example.com", "MAYBE").andExpect(status().isBadRequest());
