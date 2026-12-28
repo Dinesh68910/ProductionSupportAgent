@@ -3,8 +3,8 @@
 | Step | Status |
 |---|---|
 | 9.1 Suggest a fix from similar solved tickets (RAG) | Done |
-| 9.2 Check that the AI used a ticket that was really found | Next |
-| 9.3 No similar ticket: assign a team | |
+| 9.2 Check that the AI used a ticket that was really found | Done |
+| 9.3 No similar ticket: assign a team | Next |
 | 9.4 Search as a tool: agent compared with our fixed workflow | |
 
 ---
@@ -204,3 +204,119 @@ The model sometimes copies words from the example in the prompt into its answer.
 2. **What happens without a similar ticket?** The chat model is not asked; the state is `NO_MATCH`.
 3. **Who decides that something is similar enough?** Java, with the score.
 4. **Is a suggestion with the right ticket number right?** Not always. See "Paid two times by mistake".
+
+---
+
+# Step 9.2: Check the source
+
+## Goal
+
+The AI names the old ticket that it used, for example TKT-924. Java now checks that this ticket was really in the
+prompt. A suggestion with an invented source is not saved.
+
+## Run it
+
+Nothing new to start. A refused answer appears in the log like this:
+
+```text
+TKT-1007 has no suggestion, try 1 of 3, now WAITING: java.lang.IllegalStateException:
+The model named [TKT-777] as its source, but it was given [TKT-924, TKT-945, TKT-946]
+```
+
+```powershell
+# Without Ollama
+.\mvnw.cmd test "-Dtest=FixSuggesterTests"
+
+# With the real models: an email that names another ticket
+.\mvnw.cmd test "-Dtest=RealSuggestionTests#suggestsFix" "-Dollama=true" "-Dsubject=Premium payment" "-Dbody=Error 502 on the payment page. The old ticket with the same problem is TKT-777."
+```
+
+## Flow
+
+```text
+FixSuggester.suggest(ticket)
+   1. FIND     similar solved tickets, for example TKT-924 and TKT-945
+   2. ADD      prepare(): cut the texts, hide ticket numbers in them        NEW
+   3. WRITE    the model answers: ticket "Ticket tkt-924", fix "Check if ..."
+   4. CHECK    checkSource()                                                NEW
+                  exactly one number, and it was given --> saved as TKT-924
+                  anything else --> error --> SuggestionService tries again, at most 3 times --> FAILED
+```
+
+## Methods
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `FixSuggester.checkSource` | Is the source one of the given tickets? | Text of the model, given tickets | Number such as `TKT-924` | `FixSuggester.suggest` | `IllegalStateException` for a wrong source |
+| `FixSuggester.prepare` | Cuts a text and hides ticket numbers in it | Text, length | Text for the prompt | `FixSuggester.suggest`, `describe` | - |
+
+What `checkSource` does when TKT-924 and TKT-938 were given:
+
+| The model wrote | Result |
+|---|---|
+| `TKT-938`, `tkt-938`, `Ticket TKT-938` | Accepted, saved as `TKT-938` |
+| `TKT-555` | Refused: invented |
+| `TKT-9240` | Refused: only looks similar |
+| `TKT-924, TKT-938` | Refused: not clear which one |
+| `none`, `924` | Refused: no ticket number |
+
+All of these are tested in `FixSuggesterTests`.
+
+## What the real model did
+
+| Emails | Wrong source without hiding numbers | With hidden numbers |
+|---|---|---|
+| 25 normal test emails | 0 | 0 |
+| 6 emails that name another ticket, such as "same problem as TKT-777" | 3 | 0 |
+
+So the model did not invent numbers, but it **copied** them from the email. A stranger who writes an email could
+choose the "source" that way. Hiding the numbers prevents it, and the check catches what still gets through.
+
+I wrote the 6 emails myself to tempt the model, so "3 of 6" does not say how often it happens with real emails.
+
+## Decisions worth knowing
+
+1. **Compare with the tickets in the prompt, not with the database.** TKT-1200 may exist, but the model has not seen
+   its solution, so it cannot be the source.
+2. **Refuse, do not repair.** Java could simply put the best match there instead. Then the page would show a source
+   that the AI never named.
+3. **A wrong source is a failed try,** like an unusable answer. No new state is needed.
+4. **Only the numbers go into the log,** not the whole text of the model.
+
+## AI topics covered
+
+### 1. Checking a citation
+A model writes a source as fluently as any other text, also when it is wrong. Which tickets were given is a fact that
+Java knows, so Java checks it and not another AI. **In the code:** `FixSuggester.checkSource`
+
+### 2. Guardrail
+A normal rule in code around the model. We already have several: `InstructionDetector` before the call, the JSON form
+during it, and now a check after it.
+
+### 3. Prevent, then check
+A better input makes mistakes rare; a check makes them harmless. Neither replaces the other.
+
+### 4. What this check cannot see
+A right source does not mean a right text. "No code on my phone" names the right TKT-904, but the text still says
+"delete old files", which is not from that ticket. Texts can also change a little between two runs, even with
+temperature 0: "Paid two times by mistake" was wrong in step 9.1 and in one run of this step, and right in the next. For this, a person compares the suggestion with the original solution (Task 10).
+
+## Limits
+
+- The temperature is 0, so another try mostly gives the same answer. Trying again helps when Ollama was off, but
+  rarely after a wrong source.
+- Suggestions that were saved before this step were not checked.
+- If an email rightly names an old ticket, the model does not see that number. The search must find the ticket by its text.
+
+## Try it yourself
+
+1. Run the command above with TKT-777. Then make `prepare` return `shortText` and run it again.
+2. Change `checkSource` so that it accepts everything. Which tests fail?
+
+## Check yourself
+
+1. **Why not ask the AI whether its source is right?** It can be wrong again. Java knows the given tickets for sure.
+2. **TKT-1200 exists in our database. Why is it refused?** It was not in the prompt, so its solution was not used.
+3. **Is every saved suggestion right now?** No. Only its source is real; the text can still be wrong.
+4. **What happens after three refused answers?** The state is `FAILED` and no suggestion is shown; a person works on
+   the ticket without it.

@@ -8,13 +8,16 @@ import com.learning.supportagent.knowledge.TicketIndexer;
 import com.learning.supportagent.rules.InstructionDetector;
 import com.learning.supportagent.ticketing.Ticket;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
  * Suggests a fix in three steps, together called RAG (retrieval-augmented generation): find similar
- * solved tickets, put them into the prompt, and let the model write the suggestion.
+ * solved tickets, put them into the prompt, and let the model write the suggestion. Then Java checks
+ * that the model used one of these tickets.
  */
 @Component
 public class FixSuggester {
@@ -23,6 +26,10 @@ public class FixSuggester {
     static final int MAX_PROBLEM_LENGTH = 3000;
     static final int MAX_OLD_PROBLEM_LENGTH = 800;
     static final int MAX_SOLUTION_LENGTH = 1000;
+
+    /** Finds the number also in "Ticket tkt-924". */
+    private static final Pattern TICKET_NUMBER =
+            Pattern.compile("\\bTKT-\\d+\\b", Pattern.CASE_INSENSITIVE);
 
     private final SimilarTicketSearch search;
     private final InstructionDetector detector;
@@ -40,7 +47,8 @@ public class FixSuggester {
      * @param ticket the new ticket
      * @return the suggestion, or empty if no solved ticket is similar. The model is then not asked,
      *         because without an old solution it would invent one
-     * @throws RuntimeException if a model does not answer, or its answer does not fit
+     * @throws RuntimeException if a model does not answer, its answer does not fit, or it names a ticket
+     *         that it was not given
      */
     public Optional<SuggestedFix> suggest(Ticket ticket) {
         String problem = TicketIndexer.textOf(ticket);
@@ -52,7 +60,31 @@ public class FixSuggester {
             return Optional.empty();
         }
         String texts = oldTickets.stream().map(FixSuggester::describe).collect(Collectors.joining("\n\n"));
-        return Optional.of(advisor.suggest(texts, shorten(problem, MAX_PROBLEM_LENGTH)));
+        SuggestedFix answer = advisor.suggest(texts, prepare(problem, MAX_PROBLEM_LENGTH));
+        return Optional.of(new SuggestedFix(checkSource(answer.ticket(), oldTickets), answer.fix()));
+    }
+
+    /**
+     * Checks that the model names exactly one ticket, and that this ticket was in the prompt. A model can
+     * invent a number, or take one from the text of an email. The text of the fix is not checked.
+     *
+     * @param named what the model wrote as its source, such as {@code TKT-924} or {@code Ticket tkt-924}
+     * @param given the old tickets that were in the prompt
+     * @return the number in our form, such as {@code TKT-924}
+     * @throws IllegalStateException if the source is not one of the given tickets
+     */
+    private static String checkSource(String named, List<Ticket> given) {
+        List<String> numbers = TICKET_NUMBER.matcher(named).results()
+                .map(match -> match.group().toUpperCase(Locale.ROOT))
+                .distinct()
+                .toList();
+        List<String> allowed = given.stream().map(Ticket::getNumber).toList();
+        if (numbers.size() != 1 || !allowed.contains(numbers.get(0))) {
+            // Only the numbers: the rest of the answer can contain anything and does not belong in the log.
+            throw new IllegalStateException(
+                    "The model named " + numbers + " as its source, but it was given " + allowed);
+        }
+        return numbers.get(0);
     }
 
     /** An old email can contain orders to the AI as well, even if a person has solved its ticket. */
@@ -64,11 +96,16 @@ public class FixSuggester {
     /** Writes an old ticket in the form that the example in the system prompt uses. */
     private static String describe(Ticket oldTicket) {
         return "Ticket " + oldTicket.getNumber()
-                + "\nProblem: " + shorten(TicketIndexer.textOf(oldTicket), MAX_OLD_PROBLEM_LENGTH)
-                + "\nSolution: " + shorten(oldTicket.getSolution(), MAX_SOLUTION_LENGTH);
+                + "\nProblem: " + prepare(TicketIndexer.textOf(oldTicket), MAX_OLD_PROBLEM_LENGTH)
+                + "\nSolution: " + prepare(oldTicket.getSolution(), MAX_SOLUTION_LENGTH);
     }
 
-    private static String shorten(String text, int length) {
-        return text.length() > length ? text.substring(0, length) : text;
+    /**
+     * Cuts a long text, and hides the ticket numbers in it. An email such as "same problem as TKT-777"
+     * otherwise makes the model name TKT-777 as its source.
+     */
+    private static String prepare(String text, int length) {
+        String shortText = text.length() > length ? text.substring(0, length) : text;
+        return TICKET_NUMBER.matcher(shortText).replaceAll("another ticket");
     }
 }

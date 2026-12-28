@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * The fix that the model suggests. LangChain4j creates this record from the answer.
  *
  * @param ticket number of the old ticket that the model used, such as {@code TKT-924}. The model can
- *               write a wrong number, or one that does not exist
+ *               write a number that does not exist; {@code FixSuggester} checks it
  * @param fix    what to check and do now
  */
 public record SuggestedFix(

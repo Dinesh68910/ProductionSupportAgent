@@ -16,7 +16,7 @@ public interface FixAdvisor {
      *
      * @param tickets the old tickets with their solutions; replaces {@code {{tickets}}} in the user prompt
      * @param problem text of the new ticket; replaces {@code {{problem}}}
-     * @return the suggestion. Its form is checked; whether it is right is not
+     * @return the suggestion. Only its form is checked here, not whether it is right
      * @throws RuntimeException if the model does not answer, or its answer does not fit
      */
     @SystemMessage(fromResource = "/prompts/suggest-fix-system.txt")

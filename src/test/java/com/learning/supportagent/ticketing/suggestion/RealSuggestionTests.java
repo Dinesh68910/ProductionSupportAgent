@@ -80,8 +80,16 @@ class RealSuggestionTests {
         int withMatch = 0;
         int rightlyNothing = 0;
         int withoutMatch = 0;
+        int refused = 0;
         for (SearchEmail email : SearchEmail.readAll()) {
-            Optional<SuggestedFix> fix = suggest(email.subject(), email.body());
+            Optional<SuggestedFix> fix;
+            try {
+                fix = suggest(email.subject(), email.body());
+            } catch (IllegalStateException e) { // the model named a ticket that it was not given
+                refused++;
+                System.out.printf("%nREFUSED  %s%n  %s%n", email.subject(), e.getMessage());
+                fix = Optional.empty();
+            }
             boolean right = email.hasMatch()
                     ? fix.isPresent() && fix.get().ticket().equals("TKT-" + email.ticket())
                     : fix.isEmpty();
@@ -96,8 +104,8 @@ class RealSuggestionTests {
                 rightlyNothing += right ? 1 : 0;
             }
         }
-        System.out.printf("%nResult: right old ticket %d of %d, rightly no suggestion %d of %d%n",
-                rightTicket, withMatch, rightlyNothing, withoutMatch);
+        System.out.printf("%nResult: right old ticket %d of %d, rightly no suggestion %d of %d, "
+                + "refused sources %d%n", rightTicket, withMatch, rightlyNothing, withoutMatch, refused);
         assertThat(rightTicket).isGreaterThanOrEqualTo(withMatch * 6 / 10); // notices a much worse prompt
     }
 
