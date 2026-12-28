@@ -26,7 +26,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 2            # one thread for reading emails, one for the AI; with 1, a slow AI stops the emails
+        size: 3            # emails, analysis, embeddings: one thread each, so a hanging AI never stops the emails
 
 server:
   # Accept connections from this laptop only, not from the network.
@@ -48,6 +48,9 @@ agent:
     check-interval: 5s     # pause between two tickets
     max-tries: 3           # after this many failures, a person must read the email
     retry-delay: 1m        # pause before the same ticket is tried again
+  index:                   # turning solved tickets into numbers in the background
+    enabled: true          # false = newly solved tickets cannot be found by the search
+    check-interval: 10s    # how often to look for newly solved tickets
   search:
     max-results: 5         # how many similar tickets to return (top-K)
     min-score: 0.7         # starting guess; tuned with real results in Task 8

@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest(properties = {
         "inbox.enabled=false",
         "agent.analysis.enabled=false", // these tests start the analysis themselves
+        "agent.index.enabled=false",    // tests must not call the real embedding model
         "MAIL_USERNAME=test@example.com",
         "MAIL_PASSWORD=not-a-real-password",
         "DB_PASSWORD=not-a-real-password"

@@ -688,7 +688,7 @@ Settings in `application.yml`:
 | `agent.analysis.check-interval` | 5s | Pause between two tickets |
 | `agent.analysis.max-tries` | 3 | Then a person takes over |
 | `agent.analysis.retry-delay` | 1m | Pause before the next try |
-| `spring.task.scheduling.pool.size` | 2 | Two timer threads |
+| `spring.task.scheduling.pool.size` | 2 (3 since step 8.3) | One timer thread for each job |
 
 Tests:
 

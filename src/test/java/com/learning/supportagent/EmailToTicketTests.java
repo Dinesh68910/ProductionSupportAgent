@@ -11,6 +11,7 @@ import com.learning.supportagent.agent.Category;
 import com.learning.supportagent.agent.EmailAnalyst;
 import com.learning.supportagent.agent.TicketAnalysis;
 import com.learning.supportagent.agent.Urgency;
+import com.learning.supportagent.knowledge.TicketEmbeddingRepository;
 import com.learning.supportagent.ticketing.Ticket;
 import com.learning.supportagent.ticketing.TicketMessage;
 import com.learning.supportagent.ticketing.TicketMessageRepository;
@@ -19,6 +20,9 @@ import com.learning.supportagent.ticketing.TicketStatus;
 import com.learning.supportagent.ticketing.analysis.AnalysisState;
 import com.learning.supportagent.ticketing.analysis.SavedAnalysis;
 import com.learning.supportagent.ticketing.analysis.SavedAnalysisRepository;
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.output.Response;
 import jakarta.mail.Message;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.MimeMessage;
@@ -31,11 +35,12 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Runs the whole path: fake mailbox, timers, reader, handler, temporary database, reply and fake AI. */
+/** Runs the whole path: fake mailbox, timers, reader, handler, temporary database, reply and two fake models. */
 @SpringBootTest(properties = {
         "inbox.enabled=true",
         "inbox.protocol=imap",
@@ -47,6 +52,7 @@ import org.springframework.test.context.DynamicPropertySource;
         "spring.mail.properties.[mail.smtp.starttls.required]=false",
         "reply.enabled=true",
         "agent.analysis.check-interval=200ms",
+        "agent.index.check-interval=200ms",
         "MAIL_USERNAME=support@example.com",
         "MAIL_PASSWORD=secret",
         "DB_PASSWORD=not-a-real-password"
@@ -57,23 +63,39 @@ class EmailToTicketTests {
 
     private static final GreenMail server = new GreenMail(ServerSetupTest.SMTP_IMAP);
 
-    /** The fake model gives no answer before the test opens this. */
-    private static final CountDownLatch modelMayAnswer = new CountDownLatch(1);
+    /** The fake models give no answer before the test opens this. */
+    private static final CountDownLatch modelsMayAnswer = new CountDownLatch(1);
 
     @TestConfiguration
-    static class FakeModel {
+    static class FakeModels {
 
         @Bean
         @Primary // used instead of the real one
         EmailAnalyst slowAnalyst() {
             return (subject, body) -> {
-                try {
-                    modelMayAnswer.await();
-                } catch (InterruptedException e) {
-                    throw new IllegalStateException(e);
-                }
+                waitForTest();
                 return new TicketAnalysis(Category.OUTAGE, Urgency.HIGH, body, subject);
             };
+        }
+
+        @Bean
+        @Primary
+        EmbeddingModel slowEmbeddingModel() {
+            return new EmbeddingModel() {
+                @Override
+                public Response<Embedding> embed(String text) {
+                    waitForTest();
+                    return Response.from(Embedding.from(new float[] {1, 0}));
+                }
+            };
+        }
+
+        private static void waitForTest() {
+            try {
+                modelsMayAnswer.await();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
         }
     }
 
@@ -85,6 +107,12 @@ class EmailToTicketTests {
 
     @Autowired
     private TicketMessageRepository messages;
+
+    @Autowired
+    private TicketEmbeddingRepository embeddings;
+
+    @Autowired
+    private JdbcClient database;
 
     /** Starts the fake mail server before Spring, and tells Spring its ports. */
     @DynamicPropertySource
@@ -103,15 +131,20 @@ class EmailToTicketTests {
     /**
      * One email gives exactly one ticket and one reply, although the inbox is checked many times.
      * The second email is automatic: it gives a ticket but no reply. The third answers our reply: it
-     * is added to the first ticket. All this happens while the model hangs, so a slow AI does not stop
-     * the emails. When the model answers at last, both tickets get their analysis.
+     * is added to the first ticket. All this happens while both models hang, so a slow AI does not stop
+     * the emails. When the models answer at last, both tickets get their analysis, and an old solved
+     * ticket gets its embedding.
      */
     @Test
     void createsOneTicketAndOneReplyPerEmail() throws Exception {
+        database.sql("""
+                INSERT INTO tickets (id, message_id, sender, subject, body, status, created_at, solution)
+                VALUES (901, '<old@example.com>', 'old@example.com', 'Old', 'x', 'RESOLVED', now(), 'Done')
+                """).update();
         String firstId = send("asha@example.com", "Payment\0 page down", "Error 502"); // \0 cannot be stored as it is
-        await().atMost(20, SECONDS).until(() -> tickets.count() == 1);
-        send("no-reply@example.com", "Security alert", "New login");
         await().atMost(20, SECONDS).until(() -> tickets.count() == 2);
+        send("no-reply@example.com", "Security alert", "New login");
+        await().atMost(20, SECONDS).until(() -> tickets.count() == 3);
         MimeMessage reply = server.getReceivedMessagesForDomain("asha@example.com")[0];
         MimeMessage answer = newMessage("asha@example.com", "Re: Payment page down", "It works again");
         // What a mail program adds when someone presses "Reply".
@@ -122,7 +155,7 @@ class EmailToTicketTests {
         Thread.sleep(1000); // about five more checks
 
         assertThat(tickets.findAll()).extracting(Ticket::getNumber)
-                .containsExactlyInAnyOrder("TKT-1001", "TKT-1002");
+                .containsExactlyInAnyOrder("TKT-901", "TKT-1001", "TKT-1002");
         Ticket first = tickets.findById(1001L).orElseThrow();
         assertThat(first.getMessageId()).isEqualTo(firstId);
         assertThat(first.getSender()).isEqualTo("asha@example.com");
@@ -147,8 +180,9 @@ class EmailToTicketTests {
                 .doesNotContain("Error 502"); // the reply never repeats the email's text
 
         assertThat(analyses.count()).isZero();
-        modelMayAnswer.countDown();
-        await().atMost(20, SECONDS).until(() -> analyses.count() == 2);
+        assertThat(embeddings.count()).isZero();
+        modelsMayAnswer.countDown();
+        await().atMost(20, SECONDS).until(() -> analyses.count() == 2 && embeddings.count() == 1);
         SavedAnalysis analysis = analyses.findById(1001L).orElseThrow();
         assertThat(analysis.getState()).isEqualTo(AnalysisState.DONE);
         assertThat(analysis.getSummary()).isEqualTo("Payment page down");

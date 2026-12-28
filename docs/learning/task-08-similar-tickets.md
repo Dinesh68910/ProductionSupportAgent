@@ -4,8 +4,8 @@
 |---|---|
 | 8.1 Turn sentences into numbers and compare them | Done |
 | 8.2 Create about 50 dummy solved tickets | Done |
-| 8.3 Store their embeddings in PostgreSQL | Next |
-| 8.4 Search: the 5 most similar tickets above a minimum score | |
+| 8.3 Store their embeddings in PostgreSQL | Done |
+| 8.4 Search: the 5 most similar tickets above a minimum score | Next |
 | 8.5 Optional, later: pgvector | |
 
 ---
@@ -302,3 +302,148 @@ For email 11, the wrong tickets TKT-938 (0.720) and TKT-945 (0.704) are also abo
 2. **Why does the AI skip resolved tickets?** They need no help any more, and new emails would have to wait.
 3. **Why numbers below 1001?** So that they never take the number of a real ticket.
 4. **Why is the good result above no proof?** The author of the tickets knew the emails used for the search.
+
+---
+
+# Step 8.3: Save the embeddings in PostgreSQL
+
+## Goal
+
+Each solved ticket gets its 768 numbers **once**, and they stay in the database. A search then only has to embed the
+new email, and nothing is lost at a restart. This works for the demo tickets and for every ticket you resolve later.
+
+## Run it
+
+Ollama must be running, and the demo tickets of step 8.2 must be loaded. Start the app as always:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+After about 10 seconds or more (the first call loads the model), the log shows:
+
+```text
+50 solved tickets can now be found by the search
+```
+
+The number is higher if you have resolved tickets of your own. Look at the numbers (in `psql` or pgAdmin):
+
+```sql
+SELECT ticket_id, model, cardinality(embedding) AS numbers, embedding[1:4] AS first_four
+FROM ticket_embeddings WHERE ticket_id IN (924, 938);
+```
+
+```text
+ ticket_id |      model       | numbers |                    first_four
+-----------+------------------+---------+---------------------------------------------------
+       924 | nomic-embed-text |     768 | {0.03936996,0.058399837,-0.16892931,-0.044105936}
+       938 | nomic-embed-text |     768 | {0.049821507,0.043247562,-0.16514024,-0.011063071}
+```
+
+Both tickets are about payments, and already the first numbers look alike.
+
+## Flow
+
+```text
+every 10 seconds: IndexJob.indexNewTickets()
+        |
+TicketIndexer.indexNew()
+        |
+TicketEmbeddingRepository.findTicketsToEmbed()   resolved, and no embedding of this model yet
+        |
+for each ticket:
+   textOf(ticket)                  subject + body, without the solution
+        |
+   TextEmbedder.embedDocument() --> Ollama --> 768 numbers
+        |-- works --> save in ticket_embeddings, next ticket
+        +-- fails --> log a warning and stop; the next run tries again
+```
+
+## Classes and methods
+
+| Class or file | Job |
+|---|---|
+| `V6__create_ticket_embeddings.sql` | New table: ticket, model, numbers |
+| `TicketEmbedding` | One row of this table |
+| `TicketEmbeddingRepository` | Saves the rows and finds tickets without one |
+| `TicketIndexer` | Creates and saves the embeddings |
+| `IndexJob` | The timer |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `IndexJob.indexNewTickets` | Starts a run | - | - | Spring, every 10 seconds | Spring logs an error, the timer goes on |
+| `TicketIndexer.indexNew` | Embeds up to 100 tickets | - | - | `IndexJob` | Ollama off: warning, tried again later |
+| `TicketIndexer.textOf` | Chooses the text to embed | Ticket | Subject and body | `indexNew`; step 8.4 | Nothing |
+| `TicketEmbeddingRepository.findTicketsToEmbed` | Finds what is missing | Model name, limit | Tickets | `indexNew` | Database off |
+
+Settings in `application.yml`:
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `agent.index.enabled` | true | false = no embeddings are created |
+| `agent.index.check-interval` | 10s | Pause between two runs |
+| `spring.task.scheduling.pool.size` | 3 (was 2) | Emails, analysis, embeddings: one thread each |
+
+Tests:
+
+| Test class | Proves |
+|---|---|
+| `TicketIndexerTests` | Only resolved tickets, only once, continues after a failure, new numbers for a new model |
+| `EmailToTicketTests` | Emails arrive and are answered while **both** models hang. With 2 threads this test fails |
+
+## Decisions worth knowing
+
+1. **`real[]` instead of pgvector.** A normal PostgreSQL column for a list of numbers, so nothing must be installed.
+   PostgreSQL only stores them; Java compares them in step 8.4.
+2. **A table of its own.** Saving an embedding never disturbs an admin who is editing the ticket, as in step 7.5.
+3. **The solution is not embedded.** A new email describes a problem, so we compare problem with problem. The solution
+   is still in the `tickets` table and is read after the search.
+4. **The name of the model is saved too.** If you change `embedding-model`, all tickets get new numbers by themselves.
+5. **Stop at the first failure.** If Ollama is off, 50 more tries would fail as well.
+
+## AI topics covered
+
+### 1. Indexing
+Preparing the texts before anybody searches: embed once, save, use many times. The slow part is done in the
+background; a search needs only one call to the model.
+**In the code:** `TicketIndexer.indexNew`
+
+### 2. Vector store
+A place that keeps embeddings together with the thing they stand for. Ours is a normal table. pgvector would add
+comparing inside the database.
+**In the code:** `V6__create_ticket_embeddings.sql`
+
+### 3. What to embed
+This choice decides what the search can find. We embed the problem only.
+**In the code:** `TicketIndexer.textOf`
+
+### 4. One model for everything that is compared
+Each embedding model has its own "map". The same place on two maps means different things, so numbers of two models
+must never be mixed.
+**In the code:** `findTicketsToEmbed` and the column `model`
+
+### 5. Numbers cannot be turned back into the email, but they are still private
+Nobody can read the text directly from 768 numbers. But parts of it can sometimes be guessed with special models, so
+protect embeddings like the emails themselves.
+
+## Limits
+
+- Follow-up emails are not embedded, only the first email of a ticket.
+- A long email is cut by the model after 2048 tokens; the end is then not searched.
+- If one ticket always fails, the tickets after it wait too. The log names the ticket.
+- If a resolved ticket is opened again, its embedding stays. The search in step 8.4 must therefore ask for resolved
+  tickets only.
+
+## Try it yourself
+
+1. Resolve one of your own tickets on the page and wait 10 seconds. What does the log say?
+2. Stop Ollama, resolve another ticket and read the warning. Start Ollama again and wait.
+3. Run `DELETE FROM ticket_embeddings;` and watch the log. Nothing is lost, because everything can be created again.
+
+## Check yourself
+
+1. **Why save the numbers?** Otherwise each search would have to embed all tickets again.
+2. **Who compares the numbers?** Java, in step 8.4. PostgreSQL only stores them.
+3. **Why is the solution left out?** New emails contain only problems.
+4. **What happens with another embedding model?** All resolved tickets are embedded again.
+5. **Why 3 threads?** If both AI jobs hang, one thread is still free for the emails.
