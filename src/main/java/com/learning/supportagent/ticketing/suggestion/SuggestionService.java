@@ -5,7 +5,9 @@ import com.learning.supportagent.agent.Category;
 import com.learning.supportagent.knowledge.TicketIndexer;
 import com.learning.supportagent.rules.TeamRules;
 import com.learning.supportagent.ticketing.Ticket;
+import com.learning.supportagent.ticketing.TicketChangeRefusedException;
 import com.learning.supportagent.ticketing.analysis.SavedAnalysisRepository;
+import com.learning.supportagent.ticketing.login.AppUser;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -17,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Gets a suggestion for each analyzed ticket and saves it. If there is none, the ticket goes to a team.
@@ -72,11 +75,33 @@ public class SuggestionService {
                 .collect(Collectors.toMap(SavedSuggestion::getTicketId, Function.identity()));
     }
 
+    /**
+     * Saves what an admin decided about the suggested fix. After a rejection, the ticket goes to the team
+     * of its category. Nothing else happens: no system is changed, and the ticket keeps its status.
+     *
+     * @param ticket   the ticket with the suggestion
+     * @param decision approved or rejected
+     * @param person   the admin who decided
+     * @throws TicketChangeRefusedException if there is no fix, or somebody has already decided
+     */
+    @Transactional
+    public void decide(Ticket ticket, Decision decision, AppUser person) {
+        SavedSuggestion suggestion = suggestions.findByTicketId(ticket.getId()).orElseThrow(
+                () -> new TicketChangeRefusedException("There is no suggested fix to decide about."));
+        suggestion.decide(decision, person, teamOf(ticket));
+        log.info("{}: fix {} by user {}", ticket.getNumber(), decision, person.getId());
+    }
+
+    /** Finds the team for the category that the AI chose in the analysis. */
+    private String teamOf(Ticket ticket) {
+        return teams.teamFor(analyses.findById(ticket.getId()).orElseThrow().getCategory());
+    }
+
     /** Asks for a suggestion once, and saves the fix, the team or the failure. */
     private void suggest(Ticket ticket) {
         SavedSuggestion suggestion = of(ticket).orElseGet(() -> new SavedSuggestion(ticket.getId()));
         Category category = analyses.findById(ticket.getId()).orElseThrow().getCategory();
-        String team = teams.teamFor(category);
+        String team = teamOf(ticket);
         try {
             // OTHER, such as a "thank you", has nothing to fix. With the AI, it got a repair suggestion.
             Optional<Suggestion> answer = category == Category.OTHER

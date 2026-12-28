@@ -2,9 +2,12 @@ package com.learning.supportagent.ticketing;
 
 import com.learning.supportagent.agent.AgentProperties;
 import com.learning.supportagent.ticketing.analysis.AnalysisService;
+import com.learning.supportagent.ticketing.login.AppUser;
 import com.learning.supportagent.ticketing.login.AppUserRepository;
+import com.learning.supportagent.ticketing.suggestion.Decision;
 import com.learning.supportagent.ticketing.suggestion.SavedSuggestion;
 import com.learning.supportagent.ticketing.suggestion.SuggestionService;
+import java.security.Principal;
 import java.util.List;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
@@ -92,6 +95,26 @@ public class TicketController {
                     + "Copy your text, then open the ticket again.";
         }
         return detailsPage(existing(id), form, error, model);
+    }
+
+    /**
+     * Saves the decision about the suggested fix.
+     *
+     * @param decision which button was pressed: {@code APPROVED} or {@code REJECTED}
+     * @param login    the person who is logged in. It comes from the session, not from the form, so nobody
+     *                 can decide in the name of somebody else
+     */
+    @PostMapping("/tickets/{id}/decision")
+    String decide(@PathVariable long id, @RequestParam Decision decision, Principal login, Model model) {
+        Ticket ticket = existing(id);
+        try {
+            AppUser person = users.findByEmailIgnoreCase(login.getName()).orElseThrow(
+                    () -> new TicketChangeRefusedException("Your login does not exist any more."));
+            suggestions.decide(ticket, decision, person);
+            return "redirect:/tickets/" + id + "?saved";
+        } catch (TicketChangeRefusedException e) {
+            return detailsPage(ticket, TicketForm.of(ticket), e.getMessage(), model);
+        }
     }
 
     /** Finds the ticket, or answers "404 not found". */

@@ -234,6 +234,36 @@ class TicketControllerTests {
                 .andExpect(content().string(containsString("The old ticket TKT-12 does not exist.")));
     }
 
+    @Test
+    void savesDecisionOfTheLoggedInPerson() throws Exception {
+        when(model.analyze(any(), any())).thenReturn(
+                new TicketAnalysis(Category.DATA, Urgency.MEDIUM, "none", "A report is empty."));
+        analyses.analyzeNext();
+        saveSuggestion("TKT-12");
+        users.save(new AppUser("roja.test@example.com", "Roja Test", "hash"));
+        String page = "/tickets/" + newTicket.getId();
+        open(page).andExpect(content().string(containsString(">Approve</button>")));
+
+        decide("roja.test@example.com", "REJECTED").andExpect(redirectedUrl(page + "?saved"));
+
+        open(page).andExpect(content().string(containsString("Rejected by")))
+                .andExpect(content().string(containsString("Roja Test, ")))
+                .andExpect(content().string(containsString("Database Team")))
+                .andExpect(content().string(not(containsString(">Approve</button>"))));
+        decide("roja.test@example.com", "APPROVED") // an old page in another browser tab
+                .andExpect(content().string(containsString("Roja Test has already decided")));
+    }
+
+    @Test
+    void refusesUnknownDecision() throws Exception {
+        decide("dinesh@example.com", "MAYBE").andExpect(status().isBadRequest());
+    }
+
+    private ResultActions decide(String email, String decision) throws Exception {
+        return browser.perform(post("/tickets/" + newTicket.getId() + "/decision")
+                .with(user(email).roles("ADMIN")).with(csrf()).param("decision", decision));
+    }
+
     private void saveSuggestion(String sourceTicket) {
         database.sql("""
                 INSERT INTO ticket_suggestions (ticket_id, state, failures, source_ticket, score, fix)

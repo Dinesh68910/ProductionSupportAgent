@@ -62,6 +62,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .analysis p { margin: 4px 0 0; }
 .analysis dl { margin: 0 0 8px; }
 .analysis p + dl { margin-top: 12px; }
+.decision { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.decision .help { width: 100%; }
 .analysis dt { font-size: 13px; color: #4b5563; }
 .analysis dd { margin: 0 0 8px; overflow-wrap: anywhere; }
 select, textarea { width: 100%; padding: 9px 10px; font: inherit; color: inherit; background: #fff; border: 1px solid #6b7280; border-radius: 4px; }

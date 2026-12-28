@@ -82,6 +82,20 @@
                     </th:block>
                 </dl>
                 <p class="help" th:if="${source == null}" th:text="|The old ticket ${suggestion.sourceTicket} does not exist.|">Missing</p>
+
+                <form class="decision" method="post" th:if="${suggestion.decision == null}"
+                      th:action="@{/tickets/{id}/decision(id=${ticket.id})}">
+                    <button type="submit" name="decision" value="APPROVED">Approve</button>
+                    <button type="submit" name="decision" value="REJECTED" class="secondary">Reject</button>
+                    <p class="help">This saves your decision. It changes nothing in any system.</p>
+                </form>
+                <dl th:if="${suggestion.decision != null}">
+                    <dt th:text="${suggestion.decision.name() == 'APPROVED'} ? 'Approved by' : 'Rejected by'">Approved by</dt>
+                    <dd th:text="|${suggestion.decidedBy.name}, ${#temporals.format(suggestion.decidedAt, 'dd MMM yyyy, HH:mm')}|">Dinesh</dd>
+                    <th:block th:if="${suggestion.team != null}">
+                        <dt>Team</dt><dd th:text="${suggestion.team}">Database Team</dd>
+                    </th:block>
+                </dl>
             </th:block>
         </section>
 

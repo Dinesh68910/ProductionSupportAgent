@@ -3,8 +3,8 @@
 | Step | Status |
 |---|---|
 | 10.1 Show the suggestion, the old ticket and the match score | Done |
-| 10.2 Approve and Reject buttons | Next |
-| 10.3 Approved solutions are found by later searches | |
+| 10.2 Approve and Reject buttons | Done |
+| 10.3 Approved solutions are found by later searches | Next |
 
 ---
 
@@ -121,3 +121,110 @@ example above the score is good and the fix is wrong.
 1. **Does opening the page ask the AI?** No. It reads three saved things: the ticket, the suggestion and the old ticket.
 2. **Why show the original solution?** The AI can mix up tickets or leave something out.
 3. **Score 0.86: is the fix right with a chance of 86 %?** No. Only the two problems are very similar.
+
+---
+
+# Step 10.2: Approve or reject
+
+## Goal
+
+Below the suggested fix there are two buttons. The app saves the decision, who made it, and when.
+
+| Button | What happens |
+|---|---|
+| **Approve** | "Approved by Dinesh, 28 Dec 2026, 15:47" |
+| **Reject** | "Rejected by ...", and the ticket goes to the team of its category (step 9.3) |
+
+**Approving changes nothing in any system.** It means "this fix fits". A person still does the work, then writes the
+solution and sets the ticket to Resolved, as before.
+
+## Run it
+
+Start the app, open a ticket with a suggested fix, and press a button. See all decisions:
+
+```sql
+SELECT s.ticket_id, s.source_ticket, s.decision, u.name, s.decided_at, s.team
+FROM ticket_suggestions s JOIN users u ON u.id = s.decided_by
+ORDER BY s.decided_at;
+```
+
+## Flow
+
+```text
+Button "Approve" or "Reject"
+        |
+POST /tickets/1001/decision   (decision=APPROVED)
+        |
+TicketController.decide()            who? from the login, not from the form
+        |
+SuggestionService.decide()           starts a transaction
+        |-- findByTicketId()         reads the row and locks it
+        |-- SavedSuggestion.decide() is there a fix? has nobody decided yet?
+        |       no --> message on the page, nothing is saved
+        v
+saved: decision, decided_by, decided_at, and the team after a rejection
+        |
+redirect to the ticket page          F5 does not send the decision again
+```
+
+## Classes and methods
+
+| Class or file | Job |
+|---|---|
+| `Decision` (new) | `APPROVED` or `REJECTED` |
+| `V10__add_suggestion_decision.sql` (new) | Three columns, and a check that they are filled together |
+| `SavedSuggestion`, `SavedSuggestionRepository`, `SuggestionService` | The rules, the lock and the saving |
+| `TicketController`, `ticket.html` | The buttons and the result |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `TicketController.decide` | Receives the button | Ticket id, decision, login | Next page | Browser | 404 unknown ticket, 400 unknown decision, 403 without the hidden form token |
+| `SuggestionService.decide` | Saves the decision | Ticket, decision, person | - | `TicketController` | No fix, or already decided |
+| `SavedSuggestionRepository.findByTicketId` | Reads and locks the row | Ticket id | Suggestion | `decide` | Database off |
+| `SavedSuggestion.decide` | Checks the rules | Decision, person, team | - | `SuggestionService` | `TicketChangeRefusedException` |
+
+Tests: `SuggestionServiceTests` (who and when; team after a rejection; no decision without a fix; **two admins click at
+the same moment, and only one decision counts**), `TicketControllerTests` (buttons, result, second decision refused).
+
+## Decisions worth knowing
+
+1. **The person comes from the login.** If the form contained the name, somebody could decide for somebody else.
+2. **A decision counts once.** The second admin sees who was faster.
+3. **A rejected fix is not deleted.** With all decisions, we can see how often people accept the AI.
+4. **The status stays as it is.** An approved fix is not yet a solved problem.
+5. **After a rejection, the AI does not try again.** It would mostly give the same answer.
+
+## AI topics covered
+
+### 1. Approval as a guardrail
+The strongest guardrail is a person. The AI can only write a text; nothing happens without a person.
+
+### 2. Feedback from real use
+Every click is a small label: this suggestion was good or bad. How good is the AI in daily work?
+
+```sql
+SELECT decision, count(*) FROM ticket_suggestions WHERE decision IS NOT NULL GROUP BY decision;
+```
+
+Our 25 test emails are invented. These labels come from real tickets, so in the long run they are worth more.
+
+### 3. Do not click without reading
+People get used to a good AI and approve without checking. The original solution stands next to the fix for this reason.
+
+## Limits
+
+- A decision cannot be changed on the page. After a wrong click, delete the suggestion in the database; the AI then
+  writes a new one: `DELETE FROM ticket_suggestions WHERE ticket_id = 1005;`
+- Text that you typed into "Solution" but did not save is lost when you press Approve or Reject. Save it first.
+- There is no field for the reason of a rejection.
+
+## Try it yourself
+
+1. Open the same ticket in two browser tabs. Approve in the first one, reject in the second one.
+2. Reject a fix and look at "Assigned to" in the ticket list.
+
+## Check yourself
+
+1. **Does Approve repair anything?** No. It saves a decision. A person does the work.
+2. **Why does the row get a lock?** So that two decisions at the same moment cannot both be saved.
+3. **Why keep rejected fixes?** To measure how good the suggestions are.
