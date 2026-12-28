@@ -11,10 +11,10 @@ import org.yaml.snakeyaml.Yaml;
  *
  * @param ticket number of the demo ticket that must be found; 0 if nothing may be found
  */
-record SearchEmail(int ticket, String subject, String body) {
+public record SearchEmail(int ticket, String subject, String body) {
 
     /** Reads {@code src/test/resources/search-emails.yml}. */
-    static List<SearchEmail> readAll() throws IOException {
+    public static List<SearchEmail> readAll() throws IOException {
         try (InputStream file = SearchEmail.class.getResourceAsStream("/search-emails.yml")) {
             List<Map<String, Object>> emails = new Yaml().load(file);
             return emails.stream().map(email -> new SearchEmail((Integer) email.get("ticket"),
@@ -27,7 +27,7 @@ record SearchEmail(int ticket, String subject, String body) {
         return subject + "\n" + body;
     }
 
-    boolean hasMatch() {
+    public boolean hasMatch() {
         return ticket != 0;
     }
 }

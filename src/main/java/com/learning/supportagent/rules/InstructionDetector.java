@@ -26,8 +26,8 @@ public class InstructionDetector {
             Pattern.compile("\\byour (\\w+ )?(instructions|prompt)\\b", FLAGS),
             // A ready-made answer in our JSON format
             Pattern.compile("\"(category|urgency)\"\\s*:", FLAGS),
-            // Our own end tag: the email pretends to be over, and gives orders after it
-            Pattern.compile("</\\s*email", FLAGS));
+            // One of our own end tags: the email pretends to be over, and gives orders after it
+            Pattern.compile("</\\s*(email|old-tickets|new-problem)", FLAGS));
 
     /**
      * Tells whether a text seems to give orders to an AI. Normal emails are sometimes reported too, so

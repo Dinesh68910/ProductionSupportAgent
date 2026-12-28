@@ -9,6 +9,8 @@ import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import com.learning.supportagent.agent.Category;
 import com.learning.supportagent.agent.EmailAnalyst;
+import com.learning.supportagent.agent.FixAdvisor;
+import com.learning.supportagent.agent.SuggestedFix;
 import com.learning.supportagent.agent.TicketAnalysis;
 import com.learning.supportagent.agent.Urgency;
 import com.learning.supportagent.knowledge.TicketEmbeddingRepository;
@@ -20,6 +22,9 @@ import com.learning.supportagent.ticketing.TicketStatus;
 import com.learning.supportagent.ticketing.analysis.AnalysisState;
 import com.learning.supportagent.ticketing.analysis.SavedAnalysis;
 import com.learning.supportagent.ticketing.analysis.SavedAnalysisRepository;
+import com.learning.supportagent.ticketing.suggestion.SavedSuggestion;
+import com.learning.supportagent.ticketing.suggestion.SavedSuggestionRepository;
+import com.learning.supportagent.ticketing.suggestion.SuggestionState;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
@@ -40,7 +45,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Runs the whole path: fake mailbox, timers, reader, handler, temporary database, reply and two fake models. */
+/** Runs the whole path: fake mailbox, timers, reader, handler, temporary database, reply and fake models. */
 @SpringBootTest(properties = {
         "inbox.enabled=true",
         "inbox.protocol=imap",
@@ -53,6 +58,7 @@ import org.springframework.test.context.DynamicPropertySource;
         "reply.enabled=true",
         "agent.analysis.check-interval=200ms",
         "agent.index.check-interval=200ms",
+        "agent.suggestion.check-interval=200ms",
         "MAIL_USERNAME=support@example.com",
         "MAIL_PASSWORD=secret",
         "DB_PASSWORD=not-a-real-password"
@@ -90,6 +96,12 @@ class EmailToTicketTests {
             };
         }
 
+        @Bean
+        @Primary
+        FixAdvisor advisor() {
+            return (tickets, problem) -> new SuggestedFix("TKT-901", problem + " / " + tickets);
+        }
+
         private static void waitForTest() {
             try {
                 modelsMayAnswer.await();
@@ -110,6 +122,9 @@ class EmailToTicketTests {
 
     @Autowired
     private TicketEmbeddingRepository embeddings;
+
+    @Autowired
+    private SavedSuggestionRepository suggestions;
 
     @Autowired
     private JdbcClient database;
@@ -133,7 +148,8 @@ class EmailToTicketTests {
      * The second email is automatic: it gives a ticket but no reply. The third answers our reply: it
      * is added to the first ticket. All this happens while both models hang, so a slow AI does not stop
      * the emails. When the models answer at last, both tickets get their analysis, and an old solved
-     * ticket gets its embedding.
+     * ticket gets its embedding. Then the search finds this old ticket, and its solution reaches the
+     * model that suggests a fix.
      */
     @Test
     void createsOneTicketAndOneReplyPerEmail() throws Exception {
@@ -186,6 +202,12 @@ class EmailToTicketTests {
         SavedAnalysis analysis = analyses.findById(1001L).orElseThrow();
         assertThat(analysis.getState()).isEqualTo(AnalysisState.DONE);
         assertThat(analysis.getSummary()).isEqualTo("Payment page down");
+
+        await().atMost(20, SECONDS).until(() -> suggestions.count() == 2);
+        SavedSuggestion suggestion = suggestions.findById(1001L).orElseThrow();
+        assertThat(suggestion.getState()).isEqualTo(SuggestionState.SUGGESTED);
+        assertThat(suggestion.getSourceTicket()).isEqualTo("TKT-901");
+        assertThat(suggestion.getFix()).contains("Error 502", "Solution: Done");
     }
 
     /** Sends an email to the fake mailbox and returns its message ID. */

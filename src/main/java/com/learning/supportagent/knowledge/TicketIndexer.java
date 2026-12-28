@@ -53,11 +53,16 @@ public class TicketIndexer {
         }
     }
 
+    /** Tells whether every resolved ticket has its embedding, so that a search misses none. */
+    public boolean isUpToDate() {
+        return embeddings.findTicketsToEmbed(model, Limit.of(1)).isEmpty();
+    }
+
     /**
      * The text that stands for a ticket: the problem, without the solution. A new email describes only
      * a problem, so it should be compared with problems.
      */
-    static String textOf(Ticket ticket) {
+    public static String textOf(Ticket ticket) {
         return ticket.getSubject() + "\n" + ticket.getBody();
     }
 }

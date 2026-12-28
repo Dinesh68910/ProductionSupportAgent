@@ -1,0 +1,9 @@
+<old-tickets>
+{{tickets}}
+</old-tickets>
+
+<new-problem>
+{{problem}}
+</new-problem>
+
+Which old ticket has the same problem, and what should we do now?

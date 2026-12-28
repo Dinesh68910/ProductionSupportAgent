@@ -25,8 +25,8 @@ public class ChatModelConfig {
                 .modelName(ai.chatModel())
                 .temperature(ai.temperature())
                 .timeout(ai.timeout())
-                .maxRetries(0) // one try only; AnalysisService decides when to try again
-                // A model can repeat itself for ever. An analysis needs about 60 tokens.
+                .maxRetries(0) // one try only; our services decide when to try again
+                // A model can repeat itself for ever. Our answers need about 60 to 100 tokens.
                 .numPredict(300)
                 // Send the fields of our record along, so Ollama allows only answers that fit.
                 .supportedCapabilities(Capability.RESPONSE_FORMAT_JSON_SCHEMA)
@@ -37,5 +37,11 @@ public class ChatModelConfig {
     @Bean
     EmailAnalyst emailAnalyst(ChatModel model) {
         return AiServices.create(EmailAnalyst.class, model);
+    }
+
+    /** The same for {@link FixAdvisor}. */
+    @Bean
+    FixAdvisor fixAdvisor(ChatModel model) {
+        return AiServices.create(FixAdvisor.class, model);
     }
 }
