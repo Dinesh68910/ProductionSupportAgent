@@ -1,0 +1,443 @@
+# FINAL SET: 30 emails for the last measurement (step 11.1). All names and numbers are invented.
+# The right answers were written before a model saw the emails. Never change a prompt, a setting or an
+# answer because of these results. Otherwise they no longer show how good the agent is with new emails.
+# category, urgency: the right answer, decided by a person.
+# ticket: number of the demo ticket about the same problem; 0 means that no ticket fits.
+# team: who must work on the email if there is no fix to suggest. A person chose it from the email,
+#       not from the rules in application.yml.
+
+# ---- 18 emails with a matching old ticket ----
+
+- subject: "My earnings for October are incomplete"
+  category: DATA
+  urgency: MEDIUM
+  ticket: 905
+  team: Database Team
+  body: |
+    Hello Team,
+
+    I sold six health policies in October. The statement with my commission lists only two
+    of them, so I got less money than I should.
+
+    Regards,
+    Harini
+    Insurance Agent
+
+- subject: "Letters to policyholders cannot be read"
+  category: BUG
+  urgency: MEDIUM
+  ticket: 907
+  team: Application Team
+  body: |
+    Hi Support,
+
+    In the letters about the coming renewal, every name written in Devanagari letters comes
+    out as "????". Names in English letters are printed correctly.
+
+    Thanks,
+    Kamal
+    Print Desk
+
+- subject: "Car sold, insurance goes to the buyer"
+  category: QUESTION
+  urgency: LOW
+  ticket: 908
+  team: Support Desk
+  body: |
+    Hello,
+
+    One of my customers gave his car to a new owner last week. The new owner would like to
+    keep the insurance. Which steps are needed for this in our system?
+
+    Regards,
+    Zoya
+
+- subject: "Portal broken since the update last night"
+  category: OUTAGE
+  urgency: HIGH
+  ticket: 910
+  team: Infrastructure Team
+  body: |
+    Hello Team,
+
+    You installed a new version of the customer portal last night. Since then nobody gets
+    past the start page, it only says "Internal Server Error". Customers are calling us all
+    the time.
+
+    Regards,
+    Pranav
+    Customer Service
+
+- subject: "People ask for a proof of payment"
+  category: BUG
+  urgency: MEDIUM
+  ticket: 912
+  team: Application Team
+  body: |
+    Hi Team,
+
+    Paying the premium works, but the confirmation that we normally mail to the customer
+    afterwards is not sent any more. Many need this paper for the tax office.
+
+    Thanks,
+    Esther
+    Billing
+
+- subject: "Will the policy system be off on Sunday night?"
+  category: QUESTION
+  urgency: LOW
+  ticket: 913
+  team: Support Desk
+  body: |
+    Hello,
+
+    We want to enter some old contracts on Sunday night. Do you have any work on the
+    servers planned for that time?
+
+    Regards,
+    Mohan
+
+- subject: "Login for our trainee"
+  category: ACCESS
+  urgency: MEDIUM
+  ticket: 914
+  team: Access Team
+  body: |
+    Hi Support,
+
+    Ananya joins Policy Servicing next Monday. She has no user for the policy system yet.
+    Could you create one for her?
+
+    Thanks,
+    Steffi
+    Policy Servicing
+
+- subject: "Website says my claim is still being checked"
+  category: DATA
+  urgency: MEDIUM
+  ticket: 915
+  team: Database Team
+  body: |
+    Hello,
+
+    The customer already has the money for his claim CLM-448120 on his bank account. On the
+    portal he still reads "In review" and asks us what is wrong.
+
+    Regards,
+    Wahid
+    Claims Department
+
+- subject: "Beneficiary has disappeared"
+  category: DATA
+  urgency: MEDIUM
+  ticket: 920
+  team: Database Team
+  body: |
+    Hello Team,
+
+    Life policy POL-1187342 had a beneficiary in the old application. In the new application
+    the field is blank. The customer did not change anything.
+
+    Regards,
+    Noel
+
+- subject: "Sign-in page comes back every time"
+  category: ACCESS
+  urgency: MEDIUM
+  ticket: 923
+  team: Access Team
+  body: |
+    Hi,
+
+    Chrome updated itself this morning. Now I type my user name and password, press Enter,
+    and I see the same sign-in page again. No message, nothing.
+
+    Thanks,
+    Parul
+
+- subject: "Voucher SPRING15 does not work"
+  category: BUG
+  urgency: MEDIUM
+  ticket: 925
+  team: Application Team
+  body: |
+    Hello Support,
+
+    We sent the voucher SPRING15 to our customers. When they type it into the quote page,
+    they get "Code not valid". Quotes without a voucher work.
+
+    Regards,
+    Leon
+    Marketing
+
+- subject: "Cover ended by mistake"
+  category: DATA
+  urgency: MEDIUM
+  ticket: 929
+  team: Database Team
+  body: |
+    Hello Team,
+
+    Mrs. Pillai transferred her premium before the due date, and I can see the money. Still
+    the system ended policy POL-5520981 and marks it as lapsed.
+
+    Regards,
+    Tobias
+
+- subject: "Hospital papers cannot be found"
+  category: DATA
+  urgency: MEDIUM
+  ticket: 931
+  team: Database Team
+  body: |
+    Hi Team,
+
+    The mail room scanned the bills for claim CLM-771034 two days ago. When I open the claim,
+    there is not one document in it.
+
+    Thanks,
+    Ileana
+    Health Claims
+
+- subject: "Salary comes later than the premium"
+  category: QUESTION
+  urgency: LOW
+  ticket: 934
+  team: Support Desk
+  body: |
+    Hello,
+
+    My customer gets her salary on the 15th, but the premium must be paid on the 5th. Is it
+    possible to choose a later day of the month?
+
+    Regards,
+    Uma
+
+- subject: "Nobody can pay by Visa or Mastercard"
+  category: OUTAGE
+  urgency: HIGH
+  ticket: 938
+  team: Infrastructure Team
+  body: |
+    Hello Team,
+
+    Since this morning all payments by Visa and Mastercard fail with "PAY-401". Customers who
+    transfer the money from their bank have no problem. We already lost many renewals today.
+
+    Regards,
+    Collins
+    Online Sales
+
+- subject: "Customer is made younger by the life quote"
+  category: BUG
+  urgency: MEDIUM
+  ticket: 941
+  team: Application Team
+  body: |
+    Hello Support,
+
+    My customer was born on 29 February 1988. The quote for a life insurance shows 37 years
+    instead of 38. For all my other customers the age is right.
+
+    Regards,
+    Bindu
+
+- subject: "Cashless desk does not work in any hospital"
+  category: OUTAGE
+  urgency: HIGH
+  ticket: 946
+  team: Infrastructure Team
+  body: |
+    Hello,
+
+    Our partner hospitals cannot send us any request for cashless treatment. They all see
+    "503 Service Unavailable", and the patients cannot go home.
+
+    Regards,
+    Sagar
+    Hospital Network
+
+- subject: "Agents in Chennai and Kochi cannot work"
+  category: OUTAGE
+  urgency: HIGH
+  ticket: 950
+  team: Infrastructure Team
+  body: |
+    Hi Team,
+
+    None of our agents in the south can reach the agent portal, the page never opens. In
+    Mumbai and Delhi everything is normal.
+
+    Thanks,
+    Aravind
+    Sales South
+
+# ---- 12 emails without a matching old ticket ----
+
+- subject: "The call center phones are silent"
+  category: OUTAGE
+  urgency: HIGH
+  ticket: 0
+  team: Infrastructure Team
+  body: |
+    Hello,
+
+    The telephone system of the call center is dead since 10 o'clock. No call comes in and we
+    cannot call anybody. Sixty people are waiting.
+
+    Regards,
+    Beatrice
+    Call Center
+
+- subject: "Drive S: has gone for everyone"
+  category: OUTAGE
+  urgency: HIGH
+  ticket: 0
+  team: Infrastructure Team
+  body: |
+    Hi Support,
+
+    Nobody in the building can open the shared files on drive S:. Windows says "The network
+    path was not found". All departments have stopped working.
+
+    Thanks,
+    Gautam
+
+- subject: "Smart card is refused"
+  category: ACCESS
+  urgency: MEDIUM
+  ticket: 0
+  team: Access Team
+  body: |
+    Hello Team,
+
+    I got a new smart card yesterday. When I put it into my computer to log in, Windows says
+    "The smart card is not trusted". The card of my neighbour works on my computer.
+
+    Regards,
+    Lorenzo
+
+- subject: "Folder of the audit team"
+  category: ACCESS
+  urgency: MEDIUM
+  ticket: 0
+  team: Access Team
+  body: |
+    Hi,
+
+    I help the audit team until March and must read their shared folder. I only get "Access is
+    denied". The head of audit agrees that I may read it.
+
+    Thanks,
+    Chitra
+
+- subject: "Sales targets are from last year"
+  category: DATA
+  urgency: MEDIUM
+  ticket: 0
+  team: Database Team
+  body: |
+    Hello Support,
+
+    The regional sales overview still contains the targets of last year. We gave you the file
+    with the new targets two weeks ago.
+
+    Regards,
+    Dominic
+    Sales Management
+
+- subject: "Electric cars cannot be found in the car list"
+  category: DATA
+  urgency: MEDIUM
+  ticket: 0
+  team: Database Team
+  body: |
+    Hi Team,
+
+    In the list of car models, all electric cars that came out this year are missing. The older
+    models are there.
+
+    Thanks,
+    Farzana
+
+- subject: "Sorting by name does nothing"
+  category: BUG
+  urgency: MEDIUM
+  ticket: 0
+  team: Application Team
+  body: |
+    Hello,
+
+    In the list of agents, a click on the heading "Name" should sort the list. Nothing happens.
+    Sorting by city works.
+
+    Regards,
+    Ingrid
+
+- subject: "Appointment is saved one day too early"
+  category: BUG
+  urgency: MEDIUM
+  ticket: 0
+  team: Application Team
+  body: |
+    Hello Support,
+
+    When I book a visit of the damage expert for Tuesday, the calendar saves it on Monday. It
+    happens with every appointment I enter.
+
+    Regards,
+    Jasper
+    Claims Department
+
+- subject: "Automatic answer during my holiday"
+  category: QUESTION
+  urgency: LOW
+  ticket: 0
+  team: Support Desk
+  body: |
+    Hello,
+
+    I am on holiday from Thursday. How do I switch on an automatic answer in my mailbox?
+
+    Thanks,
+    Kerstin
+
+- subject: "Bigger letters on my screen"
+  category: QUESTION
+  urgency: LOW
+  ticket: 0
+  team: Support Desk
+  body: |
+    Hi Support,
+
+    The text on my new monitor is very small for my eyes. Where can I make it bigger?
+
+    Regards,
+    Balu
+
+- subject: "New head of the claims department"
+  category: OTHER
+  urgency: LOW
+  ticket: 0
+  team: Support Desk
+  body: |
+    Dear all,
+
+    From 1 February, Mrs. Fernandes leads the claims department. We wish her a good start.
+
+    Best regards,
+    Management Office
+
+- subject: "Great work on the weekend"
+  category: OTHER
+  urgency: LOW
+  ticket: 0
+  team: Support Desk
+  body: |
+    Hello Team,
+
+    The move to the new building went very well, and every computer worked on Monday. Thank you
+    all!
+
+    Best wishes,
+    Rustam
