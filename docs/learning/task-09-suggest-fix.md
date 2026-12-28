@@ -5,7 +5,7 @@
 | 9.1 Suggest a fix from similar solved tickets (RAG) | Done |
 | 9.2 Check that the AI used a ticket that was really found | Done |
 | 9.3 No similar ticket: assign a team | Done |
-| 9.4 Search as a tool: agent compared with our fixed workflow | Next |
+| 9.4 Search as a tool: agent compared with our fixed workflow | Done |
 
 ---
 
@@ -455,3 +455,140 @@ email -> category (AI) -> team (rule). Each step trusts the one before. To impro
 2. **Why does the app refuse to start when a team is missing?** You notice it at once, not weeks later with a lost ticket.
 3. **A headset problem went to the Access Team. Where is the mistake?** In the category, not in the rule.
 4. **Which tickets get no team?** Those with a suggested fix, those in manual review, and resolved ones.
+
+---
+
+# Step 9.4: Agent or workflow?
+
+## Goal
+
+Until now, Java decides every step: always search, then ask the model. That is a **workflow**. Now the model gets the
+search as a **tool** and decides itself whether to search, and with which words. That is an **agent**. We compare both.
+
+This is an experiment. **The app does not use the agent**, so its classes are in the test folder.
+
+## Run it
+
+```powershell
+# How the loop works, with a fake model. No Ollama needed
+.\mvnw.cmd test "-Dtest=FixAgentTests"
+
+# The comparison with the real models, about two minutes
+.\mvnw.cmd test "-Dtest=AgentComparisonTests" "-Dollama=true"
+```
+
+## Flow
+
+```text
+WORKFLOW (the app)                          AGENT (the experiment)
+
+Java: search with the whole email           LangChain4j: send the email + "there is a tool searchSolvedTickets"
+  |                                           |
+Java: nothing found? stop                   model: "please run searchSolvedTickets(problem = ...)"     round 1
+  |                                           |
+Java: put the tickets into the prompt       LangChain4j: calls TicketSearchTool.searchSolvedTickets()
+  |                                           |
+model: writes the fix                       LangChain4j: sends everything again + the result
+  |                                           |
+Java: checks the source                     model: writes the fix, or asks for the tool again          round 2 ...
+                                              |
+                                            Java: checks the source
+```
+
+**The model never runs code.** It only writes "please run this method with this text". LangChain4j reads that, calls our
+Java method and sends the result back.
+
+## Classes and methods (all in `src/test`)
+
+| Class or file | Job |
+|---|---|
+| `TicketSearchTool` | Our search, with `@Tool` and a description for the model |
+| `FixAgent` | AI Service with the tool; at most 3 rounds |
+| `fix-agent-system.txt` | The prompt of the agent |
+| `FixAgentTests` | Shows the loop with a fake model |
+| `AgentComparisonTests` | Both ways with the 25 test emails |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `TicketSearchTool.searchSolvedTickets` | Finds old tickets | Text that the **model** wrote | Tickets as text | LangChain4j, when the model asks | Ollama or database off |
+| `FixAgent.suggest` | Lets the model work until it answers | The new problem | Answer and tool calls | Tests | Too many rounds, Ollama off |
+| `FixAgent.create` | Gives the model the tool | Model, tool | `FixAgent` | Tests | - |
+| `FixSuggester.findOldTickets` | The search, now shared by both | Problem | Harmless old tickets | `suggest`, `TicketSearchTool` | The same |
+
+## Result
+
+| 25 test emails | Workflow | Agent (best version) |
+|---|---|---|
+| Right old ticket | **13 of 15** | 5 of 15 |
+| Rightly nothing | 9 of 10 | 10 of 10, but only thanks to our Java check |
+| Refused by the source check | 0 | **19** |
+| Seconds per email | 1.5 | 1.7 |
+
+**Why is the agent worse?** Look at the words it searched with:
+
+| Email | The agent searched for | Found |
+|---|---|---|
+| Red warning page on our site | "Red warning page on our site" (only the subject) | nothing |
+| The same email in the workflow | Subject and full text | TKT-903, right |
+
+In all 5 emails where its search found the right ticket, the agent also named it. So reading the result was not the
+problem; **choosing the search words was.**
+
+When it found nothing, it did not say so. It invented a fix and named TKT-12, the example number in the prompt. The
+check from step 9.2 refused all 19 of these answers. Without it, 19 invented fixes would have been saved.
+
+I tried four versions of the agent prompt:
+
+| Version | Right | What went wrong |
+|---|---|---|
+| a. May answer "No similar ticket" | 0 of 15 | In 19 of 25 emails it did not search at all |
+| **b. "Never answer before you have searched"** | **5 of 15** | Searches with the subject only |
+| c. "Search with the complete text" | 0 of 15 | Searched for the word `<new-problem>` |
+| d. Without markers and example number | 1 of 15 | Mostly forgot to write the ticket number |
+
+Three limits of this comparison: the workflow prompt was improved with these same emails; the test has only 25 emails;
+and a bigger model uses tools much better. It says "not with this 3B model", not "agents are bad".
+
+## When to use which
+
+| | Workflow | Agent |
+|---|---|---|
+| Who decides the steps | Java | The model |
+| Good when | The steps are always the same | The steps depend on what was found before |
+| Our case | Always search, then write | - |
+
+Our steps never change, so there is nothing to decide, and an agent only adds a decision that can go wrong. An agent
+would make sense with several tools, such as reading logs, checking a server and searching tickets, and a bigger model.
+
+## AI topics covered
+
+### 1. Tool calling
+The model gets a list of tools with descriptions, and answers with a tool name and arguments instead of text.
+**In the code:** `@Tool`, `@P` in `TicketSearchTool`
+
+### 2. The agent loop
+Ask, run the tool, send the result, ask again, until the model writes a normal answer.
+**In the code:** `FixAgentTests.runsToolAndSendsResultBackToTheModel`
+
+### 3. The model has no memory
+In round 2 it gets the whole conversation again. Every round therefore needs more tokens.
+
+### 4. Brakes and guardrails
+An agent can go on for ever, so `maxToolCallingRoundTrips(3)` stops it. Its tool only reads. A tool that changes
+something, such as "restart server", would need the approval of a person.
+
+### 5. The description is a prompt too
+The model knows our method only by its name and the texts in `@Tool` and `@P`.
+
+## Try it yourself
+
+1. In `FixAgentTests`, read the messages of the second request in the debugger.
+2. Change the text in `@P` and run the comparison again.
+3. If your laptop can run a bigger model: set `CHAT_MODEL` and compare.
+
+## Check yourself
+
+1. **Who runs the search in an agent?** LangChain4j. The model only asks for it.
+2. **What is the difference between workflow and agent?** Who decides the next step: our code or the model.
+3. **Why was the agent worse, although the search is the same?** It searched with fewer words.
+4. **Why do we keep the workflow?** The steps are always the same, and it was right in 13 instead of 5 emails.

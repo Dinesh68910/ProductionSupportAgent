@@ -52,16 +52,20 @@ public class FixSuggester {
      */
     public Optional<SuggestedFix> suggest(Ticket ticket) {
         String problem = TicketIndexer.textOf(ticket);
-        List<Ticket> oldTickets = search.findSimilar(problem).stream()
-                .map(SimilarTicket::ticket)
-                .filter(this::looksHarmless)
-                .toList();
+        List<Ticket> oldTickets = findOldTickets(problem);
         if (oldTickets.isEmpty()) {
             return Optional.empty();
         }
-        String texts = oldTickets.stream().map(FixSuggester::describe).collect(Collectors.joining("\n\n"));
-        SuggestedFix answer = advisor.suggest(texts, prepare(problem, MAX_PROBLEM_LENGTH));
+        SuggestedFix answer = advisor.suggest(describe(oldTickets), prepare(problem, MAX_PROBLEM_LENGTH));
         return Optional.of(new SuggestedFix(checkSource(answer.ticket(), oldTickets), answer.fix()));
+    }
+
+    /** Finds the similar solved tickets that the model may read, best first. */
+    List<Ticket> findOldTickets(String problem) {
+        return search.findSimilar(problem).stream()
+                .map(SimilarTicket::ticket)
+                .filter(this::looksHarmless)
+                .toList();
     }
 
     /**
@@ -93,6 +97,11 @@ public class FixSuggester {
                 TicketIndexer.textOf(oldTicket) + "\n" + oldTicket.getSolution());
     }
 
+    /** Writes the old tickets as text for the model. */
+    static String describe(List<Ticket> oldTickets) {
+        return oldTickets.stream().map(FixSuggester::describe).collect(Collectors.joining("\n\n"));
+    }
+
     /** Writes an old ticket in the form that the example in the system prompt uses. */
     private static String describe(Ticket oldTicket) {
         return "Ticket " + oldTicket.getNumber()
@@ -104,7 +113,7 @@ public class FixSuggester {
      * Cuts a long text, and hides the ticket numbers in it. An email such as "same problem as TKT-777"
      * otherwise makes the model name TKT-777 as its source.
      */
-    private static String prepare(String text, int length) {
+    static String prepare(String text, int length) {
         String shortText = text.length() > length ? text.substring(0, length) : text;
         return TICKET_NUMBER.matcher(shortText).replaceAll("another ticket");
     }
