@@ -5,8 +5,8 @@
 | 8.1 Turn sentences into numbers and compare them | Done |
 | 8.2 Create about 50 dummy solved tickets | Done |
 | 8.3 Store their embeddings in PostgreSQL | Done |
-| 8.4 Search: the 5 most similar tickets above a minimum score | Next |
-| 8.5 Optional, later: pgvector | |
+| 8.4 Search: the 5 most similar tickets above a minimum score | Done |
+| 8.5 Optional, later: pgvector | Not needed now |
 
 ---
 
@@ -134,7 +134,7 @@ emails from step 7.6:
 | An email about printer paper (nothing similar exists) | 0.598 Customer address is wrong | 0.574 |
 
 With whole emails, the right one came first, and only the right one was above 0.7. That fits our setting `min-score: 0.7`.
-But these are three searches; step 8.4 checks it with more tickets.
+But these are three searches. Step 8.4 measured it with 25 emails and changed the setting to 0.65.
 
 ### 6. Two models with two jobs
 
@@ -447,3 +447,171 @@ protect embeddings like the emails themselves.
 3. **Why is the solution left out?** New emails contain only problems.
 4. **What happens with another embedding model?** All resolved tickets are embedded again.
 5. **Why 3 threads?** If both AI jobs hang, one thread is still free for the emails.
+
+---
+
+# Step 8.4: Search for similar tickets
+
+## Goal
+
+A new problem goes in, and up to 5 similar **solved** tickets come out, best first, each with its solution. If nothing
+is similar enough, the list is empty. The app does not call the search yet; Task 9 uses it to suggest a fix.
+
+## Run it
+
+Ollama must be running. The test uses a temporary database, so yours is not touched.
+
+```powershell
+# The "Done when" check of Task 8
+.\mvnw.cmd test "-Dtest=RealSearchTests#findsOldPaymentTicket" "-Dollama=true"
+
+# Your own search
+.\mvnw.cmd test "-Dtest=RealSearchTests#findsOldPaymentTicket" "-Dollama=true" "-Dquery=I cannot sign in"
+
+# Measure the minimum score with 25 emails
+.\mvnw.cmd test "-Dtest=RealSearchTests#measuresMinScore" "-Dollama=true"
+```
+
+Real result of the first one:
+
+```text
+Search: error 502
+  0.758  TKT-924 Premium payment page shows error 502
+         Solution: The payment service had stopped because its server disk was full of old log files. ...
+```
+
+## Flow
+
+```text
+SimilarTicketSearch.findSimilar("error 502")
+        |
+TextEmbedder.embedQuery()                      1 call to Ollama: 768 numbers for the search
+        |
+TicketEmbeddingRepository.findSearchable()     saved numbers of all resolved tickets, from PostgreSQL
+        |
+CosineSimilarity.between(), once per ticket    a score for each ticket
+        |
+drop scores below 0.65  -->  sort, best first  -->  keep 5
+        |
+withTickets()                                  read these few tickets with their solutions
+        |
+List<SimilarTicket>
+```
+
+## Classes and methods
+
+| Class or file | Job |
+|---|---|
+| `SimilarTicketSearch` | Interface: what a search can do |
+| `JavaSimilarTicketSearch` | The search as we do it now: compare in Java |
+| `SimilarTicket` | One result: the ticket and its score |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `SimilarTicketSearch.findSimilar` | Finds similar solved tickets | Text of a problem | 0 to 5 tickets | Tests; Task 9 | Ollama off: error, not an empty list |
+| `JavaSimilarTicketSearch.withTickets` | Adds subject, text and solution | Ids and scores | Tickets in the same order | `findSimilar` | Database off |
+| `TicketEmbeddingRepository.findSearchable` | Reads the numbers to compare | Model name | Embeddings | `findSimilar` | Database off |
+
+Tests:
+
+| Test class | Proves |
+|---|---|
+| `JavaSimilarTicketSearchTests` | Order, at most 5, minimum score, no reopened tickets, no numbers of another model |
+| `RealSearchTests` | The real model: finds TKT-924, and measures the minimum score. Skipped without `-Dollama=true` |
+
+`search-emails.yml` has 25 new emails: 15 about a problem that a demo ticket solved, in other words, and 10 that fit no
+ticket.
+
+## The minimum score, measured
+
+| Minimum score | Right ticket first | Right ticket found | Wrongly found something |
+|---|---|---|---|
+| 0.60 | 12 of 15 | 15 of 15 | 6 of 10 |
+| **0.65** | 11 of 15 | **14 of 15** | **1 of 10** |
+| 0.70 (before) | 6 of 15 | 7 of 15 | 1 of 10 |
+| 0.75 | 4 of 15 | 4 of 15 | 0 of 10 |
+
+So `min-score` is now **0.65**. With 0.7, the search missed half of the right tickets.
+
+Three emails show the limits:
+
+| Email | First result | Right ticket |
+|---|---|---|
+| "Too many mails to policyholders" | "Reminders are **not** sent" (0.757) | Second. "Not" hardly counts, as in step 8.1 |
+| "Report a possible fraud" | "Upload of claim photos fails" (0.710) | None fits. The words "claim" and "photo" were enough |
+| "Please block a user" | "Former employee can still log in" (0.647) | It is the right one, but just below 0.65 |
+
+## How fast is it?
+
+Measured on this laptop with random numbers, without the call to Ollama:
+
+| Solved tickets | Whole search | Of this: reading from PostgreSQL | Of this: comparing in Java |
+|---|---|---|---|
+| 50 | 0.14 s | 0.08 s | 0.0001 s |
+| 1,000 | 0.46 s | 0.40 s | 0.001 s |
+| 5,000 | 1.8 s | 1.7 s | 0.006 s |
+
+Comparing is extremely fast. **Reading all the numbers from the database** takes the time. For our 50 tickets this does
+not matter. With many thousands, keep the numbers in memory, or use pgvector, which compares inside the database.
+
+## Decisions worth knowing
+
+1. **An interface.** If pgvector comes later, only a second class is written. Task 9 does not notice the change.
+2. **An error is not an empty list.** "Nothing similar" and "Ollama is off" need different reactions.
+3. **Only resolved tickets.** A reopened ticket has a solution that did not work.
+4. **0.65 rather accepts one wrong ticket too many.** Task 9 and a person check the results afterwards. A ticket that
+   the search leaves out cannot be found by anybody later.
+
+## AI topics covered
+
+### 1. Retrieval
+Finding the right texts for a question. It is the "R" of RAG (retrieval-augmented generation), which follows in Task 9.
+**In the code:** `JavaSimilarTicketSearch.findSimilar`
+
+### 2. Top-K
+Only the best K results are used; here K is 5. The chat model in Task 9 can read only a limited amount of text.
+**In the code:** `limit(settings.maxResults())`
+
+### 3. Threshold
+The minimum score. Without it, a search **always** returns something, also for a broken printer.
+**In the code:** `filter(match -> match.score() >= settings.minScore())`
+
+### 4. Recall and false alarms
+*Recall* = how many of the right tickets are found (14 of 15). A *false alarm* = something is found although nothing
+fits (1 of 10). A lower limit improves the first and worsens the second. You cannot have both perfect.
+**In the code:** `RealSearchTests.measuresMinScore`
+
+### 5. Exact search
+We compare with **every** ticket, so the best one is never missed. Vector databases often look only at a part of the
+entries to be faster, and can miss one.
+
+## Limits
+
+- I chose 0.65 with the same 25 emails that the table shows, and I wrote the emails and the tickets. New emails will
+  probably give weaker results. Task 11 tests with fresh ones.
+- Another embedding model needs a new measurement: its scores are different.
+- Similar is not the same. The search cannot know whether an old solution fits today.
+
+## Try it yourself
+
+1. Search for `Customers wait for their money after they cancelled`. Which ticket wins?
+2. Search for something that does not exist, such as `The coffee machine is broken`.
+3. Add an email of your own to `search-emails.yml` and measure again.
+
+## Check yourself
+
+1. **What does the search return when nothing fits?** An empty list.
+2. **Why did we leave 0.7?** It missed 8 of 15 right tickets.
+3. **Why not 0.6?** It found something for 6 of 10 emails that fit nothing.
+4. **What takes the time?** Reading the numbers from the database, not comparing them.
+5. **Which part would pgvector replace?** `JavaSimilarTicketSearch` and the column type; the rest stays.
+
+---
+
+# Task 8: "Done when" check
+
+> A search for "error 502" finds the old payment ticket.
+
+**Passed:** TKT-924, score 0.758, tested by `RealSearchTests.findsOldPaymentTicket`.
+
+Step 8.5 (pgvector) is optional and not needed now: with 50 tickets there is nothing to gain.

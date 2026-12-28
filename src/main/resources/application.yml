@@ -53,7 +53,7 @@ agent:
     check-interval: 10s    # how often to look for newly solved tickets
   search:
     max-results: 5         # how many similar tickets to return (top-K)
-    min-score: 0.7         # starting guess; tuned with real results in Task 8
+    min-score: 0.65        # measured in step 8.4 with RealSearchTests; measure again after a change of the model
 
 # The test mailbox, read by InboxProperties.
 inbox:

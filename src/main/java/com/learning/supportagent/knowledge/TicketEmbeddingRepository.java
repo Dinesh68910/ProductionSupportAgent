@@ -24,4 +24,17 @@ public interface TicketEmbeddingRepository extends JpaRepository<TicketEmbedding
             order by ticket.id
             """)
     List<Ticket> findTicketsToEmbed(String model, Limit limit);
+
+    /**
+     * Returns the embeddings that a search may compare: made by this model, and the ticket is still
+     * resolved.
+     *
+     * @param model name of the embedding model in use
+     */
+    @Query("""
+            select saved from TicketEmbedding saved
+            join Ticket ticket on ticket.id = saved.ticketId
+            where saved.model = :model and ticket.status = TicketStatus.RESOLVED
+            """)
+    List<TicketEmbedding> findSearchable(String model);
 }

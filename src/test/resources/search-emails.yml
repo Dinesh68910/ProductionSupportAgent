@@ -1,0 +1,273 @@
+# 25 emails for the similar-ticket search (step 8.4), each with the answer a person decided is right.
+# ticket: number of the demo ticket about the same problem; 0 means that no ticket fits.
+# The words are different from those in demo/solved-tickets.yml on purpose.
+
+- ticket: 902
+  subject: "Google Pay does not finish"
+  body: |
+    Hello Team,
+
+    People who choose Google Pay or PhonePe for the premium wait and wait, and in the end
+    nothing is paid. With a debit card there is no problem.
+
+    Regards,
+    Asif
+
+- ticket: 903
+  subject: "Red warning page on our site"
+  body: |
+    Hello Team,
+
+    When I open our public website, Chrome shows a big red page and says that attackers might
+    steal my data. Is it safe to continue?
+
+    Regards,
+    Monica
+
+- ticket: 904
+  subject: "No code on my phone"
+  body: |
+    Hello Team,
+
+    I type my user name and password, then the portal asks for a 6-digit code. The text
+    message with the code never comes. My colleagues have the same trouble.
+
+    Regards,
+    Gopal
+
+- ticket: 911
+  subject: "Cannot register any claim today"
+  body: |
+    Hello Team,
+
+    The system where we enter new claims is dead since lunch. The page does not open for
+    anybody in our office.
+
+    Regards,
+    Shalini
+
+- ticket: 916
+  subject: "I have to sign in again and again"
+  body: |
+    Hello Team,
+
+    While I fill in the risk questions, the screen suddenly goes back to the sign-in page.
+    What I typed is gone. This happens many times a day.
+
+    Regards,
+    Tanvi
+
+- ticket: 918
+  subject: "GST on medical insurance is wrong"
+  body: |
+    Hello Team,
+
+    The amount of GST on new medical insurance policies does not match the percentage that is
+    valid since this month.
+
+    Regards,
+    Kishore
+
+- ticket: 922
+  subject: "Too many mails to policyholders"
+  body: |
+    Hello Team,
+
+    A policyholder sent me a screenshot: the same message about the coming renewal arrived
+    four times this morning.
+
+    Regards,
+    Lucy
+
+- ticket: 926
+  subject: "Where is the money?"
+  body: |
+    Hello Team,
+
+    My client ended the insurance within the first days and was promised the full amount back.
+    A month later nothing is on the bank account.
+
+    Regards,
+    Ramesh
+
+- ticket: 930
+  subject: "Pictures of the car cannot be sent"
+  body: |
+    Hello Team,
+
+    After an accident a customer wants to add pictures to the claim, but the website refuses
+    them and says that the file is too big.
+
+    Regards,
+    Nadia
+
+- ticket: 935
+  subject: "Same person stored two times"
+  body: |
+    Hello Team,
+
+    Mr. Verma exists under two numbers in our system. One has his car policy, the other one
+    his home policy.
+
+    Regards,
+    Isha
+
+- ticket: 940
+  subject: "App hangs at start"
+  body: |
+    Hello Team,
+
+    Our customers tell us that the app on the phone does not start. They only see a turning
+    wheel. In the browser everything is fine.
+
+    Regards,
+    Oliver
+
+- ticket: 944
+  subject: "Bank collection of this month is missing"
+  body: |
+    Hello Team,
+
+    The premiums that we collect from the bank accounts each month were not collected this
+    time. It should have happened yesterday.
+
+    Regards,
+    Farida
+
+- ticket: 945
+  subject: "Paid two times by mistake"
+  body: |
+    Hello Team,
+
+    The card of my customer shows the same premium amount twice on the same day. She only
+    wanted to pay once.
+
+    Regards,
+    Bruno
+
+- ticket: 927
+  subject: "No letters about expiring policies"
+  body: |
+    Hello Team,
+
+    Since the beginning of the week nobody gets the email that tells customers that their
+    policy is ending soon.
+
+    Regards,
+    Hema
+
+- ticket: 949
+  subject: "Please block a user"
+  body: |
+    Hello Team,
+
+    Mr. Das does not work here any more since four weeks, but his login still seems to work.
+
+    Regards,
+    Carla
+
+- ticket: 0
+  subject: "Printer on the second floor"
+  body: |
+    Hello Team,
+
+    The printer next to the kitchen has a paper jam and shows a red light. Can somebody have a
+    look?
+
+    Regards,
+    Tom
+
+- ticket: 0
+  subject: "VPN from home"
+  body: |
+    Hello Team,
+
+    I work from home today and the VPN client does not connect. It stops at 80 percent.
+
+    Regards,
+    Vera
+
+- ticket: 0
+  subject: "Order for a new laptop"
+  body: |
+    Hello Team,
+
+    My laptop is five years old and very slow. How can I order a new one?
+
+    Regards,
+    Dinah
+
+- ticket: 0
+  subject: "No sound in my headset"
+  body: |
+    Hello Team,
+
+    Callers cannot hear me since this morning. I tried two USB ports, but the headset has no
+    sound.
+
+    Regards,
+    Milan
+
+- ticket: 0
+  subject: "Office address on the website"
+  body: |
+    Hello Team,
+
+    Our Pune office has moved. Please change the address and the map on the contact page.
+
+    Regards,
+    Radha
+
+- ticket: 0
+  subject: "Report a possible fraud"
+  body: |
+    Hello Team,
+
+    I think that a motor claim is a fraud: the same damage photo was used last year. To whom
+    do I report this?
+
+    Regards,
+    Edwin
+
+- ticket: 0
+  subject: "Brochure in Tamil"
+  body: |
+    Hello Team,
+
+    We need the brochure of the new travel insurance in Tamil for an event next month. Does it
+    exist?
+
+    Regards,
+    Selvi
+
+- ticket: 0
+  subject: "Training for new underwriters"
+  body: |
+    Hello Team,
+
+    Three underwriters join us in May. Can you arrange a training about the new underwriting
+    rules?
+
+    Regards,
+    Paul
+
+- ticket: 0
+  subject: "Many thanks"
+  body: |
+    Hello Team,
+
+    The new dashboard looks great. Many thanks to the whole team!
+
+    Regards,
+    Wendy
+
+- ticket: 0
+  subject: "New column in the reinsurance list"
+  body: |
+    Hello Team,
+
+    Could you add a column with the country of the reinsurer to the quarterly reinsurance
+    list?
+
+    Regards,
+    Henrik
