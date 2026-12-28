@@ -41,7 +41,7 @@
                 <td class="short" th:switch="${analysis?.state?.name()}">
                     <span th:case="'DONE'" th:text="|${analysis.category}, ${analysis.urgency}|">OUTAGE, HIGH</span>
                     <span th:case="'MANUAL_REVIEW'" class="status MANUAL_REVIEW">Manual review</span>
-                    <span th:case="*">Waiting</span>
+                    <span th:case="*" th:text="${ticket.status.name() == 'RESOLVED'} ? 'Not analyzed' : 'Waiting'">Waiting</span>
                 </td>
                 <td th:text="${ticket.assignee?.name} ?: 'Nobody'">Nobody</td>
                 <td class="short" th:text="${#temporals.format(ticket.createdAt, 'dd MMM yyyy, HH:mm')}">Date</td>

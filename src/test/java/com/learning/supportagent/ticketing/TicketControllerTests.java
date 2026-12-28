@@ -151,6 +151,16 @@ class TicketControllerTests {
                 .andExpect(content().string(containsString("&lt;b&gt;Still&lt;/b&gt; down")));
     }
 
+    /** The AI skips resolved tickets, so the pages must not promise an analysis. */
+    @Test
+    void doesNotWaitForAnalysisOfResolvedTicket() throws Exception {
+        open("/tickets?status=RESOLVED").andExpect(content().string(containsString("Not analyzed")))
+                .andExpect(content().string(not(containsString("Waiting"))));
+        open("/tickets/" + (newTicket.getId() + 1))
+                .andExpect(content().string(containsString("Not analyzed, because the ticket is resolved.")))
+                .andExpect(content().string(not(containsString("Waiting"))));
+    }
+
     /** Before the AI is ready, the pages work as well. HTML from the model never runs. */
     @Test
     void showsAnalysis() throws Exception {

@@ -36,7 +36,8 @@
         <section class="work analysis" aria-labelledby="analysis-title"
                  th:with="state=${analysis == null ? 'WAITING' : analysis.state.name()}">
             <h2 id="analysis-title">AI analysis</h2>
-            <p class="help" th:if="${state == 'WAITING'}"
+            <p class="help" th:if="${state == 'WAITING' and ticket.status.name() == 'RESOLVED'}">Not analyzed, because the ticket is resolved.</p>
+            <p class="help" th:if="${state == 'WAITING' and ticket.status.name() != 'RESOLVED'}"
                th:text="${analysis == null} ? 'Waiting for the AI.' : 'The AI did not answer. It will be tried again.'">Waiting</p>
             <th:block th:if="${state == 'MANUAL_REVIEW'}">
                 <p><span class="status MANUAL_REVIEW">Manual review</span></p>

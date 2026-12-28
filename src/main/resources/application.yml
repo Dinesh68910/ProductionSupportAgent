@@ -70,6 +70,11 @@ reply:
   max-per-hour: 5                  # per person; stops endless answers between two programs
   sender-name: Support Team        # shown as the sender, and at the end of the email
 
+# Invented data for learning. Switch it on for one start only:
+# .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--demo.solved-tickets=true"
+demo:
+  solved-tickets: false    # true = save 50 solved tickets (TKT-901 to TKT-950) at startup
+
 # The people who can log in, read by AdminProperties and created at the first start.
 # ":" without a value means: empty if the variable is not set. The app then starts without that login.
 admin:

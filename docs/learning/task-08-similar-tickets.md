@@ -3,8 +3,8 @@
 | Step | Status |
 |---|---|
 | 8.1 Turn sentences into numbers and compare them | Done |
-| 8.2 Create about 50 dummy solved tickets | Next |
-| 8.3 Store their embeddings in PostgreSQL | |
+| 8.2 Create about 50 dummy solved tickets | Done |
+| 8.3 Store their embeddings in PostgreSQL | Next |
 | 8.4 Search: the 5 most similar tickets above a minimum score | |
 | 8.5 Optional, later: pgvector | |
 
@@ -162,3 +162,143 @@ But these are three searches; step 8.4 checks it with more tickets.
 2. **Is 0.75 a 75 % match?** No. It is only useful compared with other scores of the same model.
 3. **Why did "Customers can pay again" win?** Same topic. Embeddings hardly notice "not".
 4. **Why two methods for one model?** Because saved texts and searches need different words in front.
+
+---
+
+# Step 8.2: 50 solved tickets as knowledge
+
+## Goal
+
+A search needs something to search in. This step saves 50 invented tickets that are already solved, each with the
+problem **and** the solution. There is no AI in the new code; it prepares the data for the AI.
+
+## Run it
+
+Stop the app first. Then start it **once** with the switch:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--demo.solved-tickets=true"
+```
+
+The log shows:
+
+```text
+Demo tickets: 50 added, 0 were already there
+```
+
+After that, start the app as always. The tickets stay in the database. Search for `TKT-924` on the ticket page.
+
+To remove them again (in `psql` or pgAdmin):
+
+```sql
+DELETE FROM tickets WHERE message_id LIKE '<demo-%';
+```
+
+## Flow
+
+```text
+app starts with demo.solved-tickets=true
+        |
+DemoTicketLoader.run()
+        |
+DemoTicket.readAll()  <-- demo/solved-tickets.yml
+        |
+saveIfMissing(), 50 times
+        |-- not there yet --> INSERT, status RESOLVED
+        +-- already there --> left as it is
+        |
+log: how many were added
+```
+
+## Classes and methods
+
+| Class or file | Job |
+|---|---|
+| `demo/solved-tickets.yml` | The 50 tickets: number, date, sender, subject, body, solution |
+| `DemoTicket` | One ticket from the file |
+| `DemoTicketLoader` | Saves them at startup, only when switched on |
+
+| Method | Purpose | Input | Output | Called by | What can fail |
+|---|---|---|---|---|---|
+| `DemoTicket.readAll` | Reads the file | - | 50 tickets | `DemoTicketLoader.run` | A field is missing: error with the ticket number |
+| `DemoTicketLoader.run` | Saves all missing tickets | - | - | Spring, once after startup | Database error: nothing is saved, the app stops |
+| `DemoTicketLoader.saveIfMissing` | Saves one ticket | Ticket | 1 = added, 0 = already there | `run` | Database error |
+
+Changed:
+
+| Where | Change | Why |
+|---|---|---|
+| `SavedAnalysisRepository.findWaitingTickets` | Skips resolved tickets | Otherwise 50 old tickets keep the AI busy for minutes, while new emails wait |
+| `tickets.html`, `ticket.html` | "Not analyzed" instead of "Waiting" for them | The AI will not come |
+
+Tests:
+
+| Test class | Proves |
+|---|---|
+| `DemoTicketTests` | 50 different tickets, numbers below 1001, one with error 502, none looks like an order to the AI |
+| `DemoTicketLoaderTests` | Saved completely; a second start changes nothing; real tickets keep their numbers; the AI skips them |
+| `TicketControllerTests` | The pages show "Not analyzed" |
+
+## Decisions worth knowing
+
+1. **Numbers TKT-901 to TKT-950.** Real tickets start at 1001, so their numbering does not change.
+2. **Off by default.** Invented data must never get into a database by accident.
+3. **No Flyway migration.** A migration would put the invented tickets into every database, also into those of the tests.
+4. **The same table as real tickets.** Later the search treats old and new solved tickets in the same way.
+5. **SQL instead of `TicketRepository`.** With JPA the database chooses the number; here we choose it.
+
+## AI topics covered
+
+### 1. Knowledge base
+The texts an AI application may search in. The model `qwen2.5:3b` knows nothing about our systems. The solved tickets
+do. We do not train the model with them: it stays the same, and later it gets the matching tickets to read.
+**In the code:** `demo/solved-tickets.yml`
+
+### 2. The quality of the data limits the quality of the answer
+The best search cannot find a solution that nobody wrote down. "Fixed it" helps nobody; "the disk was full of old log
+files, deleted them, restarted" does.
+
+### 3. Good test data contains traps
+Some tickets are similar on purpose, but have another cause:
+
+| Ticket | Problem | Cause |
+|---|---|---|
+| TKT-924 | Nobody can pay, error 502 | Disk full |
+| TKT-938 | Card payments rejected | API key expired |
+| TKT-947 | Claims portal very slow | Database index missing |
+| TKT-911 | Claims portal not reachable | Not enough memory |
+
+### 4. First look: is this data good to search in?
+Measured with the real model outside the app. The search itself comes in step 8.4.
+
+| Search with | Best match | Score | Matches from 0.7 |
+|---|---|---|---|
+| `error 502` | TKT-924 payment page shows error 502 | 0.758 | 1 |
+| Sample email 2, claims portal slow | TKT-947 claims portal extremely slow | 0.888 | 2 |
+| Sample email 3, account locked | TKT-921 agent portal account locked | 0.862 | 1 |
+| Sample email 11, renewal payments failing | TKT-924 payment page shows error 502 | 0.730 | 3 |
+| Email about a printer | TKT-939 wrong address | 0.587 | 0 |
+| Email about a lunch | TKT-934 change the due date | 0.545 | 0 |
+
+The expected ticket came first for all 10 sample emails tried (1 to 9 and 11). But I wrote the tickets and knew these
+emails, so this is an easy test. Other emails will be harder.
+
+For email 11, the wrong tickets TKT-938 (0.720) and TKT-945 (0.704) are also above 0.7, very close to the right one.
+
+## Limits
+
+- The tickets are invented and clean. Real tickets are longer, with typing errors and poor solutions.
+- A change in the file does not change tickets that are already saved. Delete them with the SQL above and load again.
+
+## Try it yourself
+
+1. Start with the switch a second time. What does the log say?
+2. Change the solution of TKT-924 on the page, then start with the switch again. Is your text still there?
+3. Add ticket 951 to the file and load again. Which test fails, and why?
+
+## Check yourself
+
+1. **Do we train the model with these tickets?** No. They are only texts to search in.
+2. **Why does the AI skip resolved tickets?** They need no help any more, and new emails would have to wait.
+3. **Why numbers below 1001?** So that they never take the number of a real ticket.
+4. **Why is the good result above no proof?** The author of the tickets knew the emails used for the search.

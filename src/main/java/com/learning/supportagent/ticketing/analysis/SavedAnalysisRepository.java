@@ -12,7 +12,7 @@ public interface SavedAnalysisRepository extends JpaRepository<SavedAnalysis, Lo
 
     /**
      * Finds the tickets that the AI should analyze now, oldest first: those without an analysis, and
-     * those whose waiting time after a failure is over.
+     * those whose waiting time after a failure is over. Resolved tickets need no analysis any more.
      *
      * @param now   the current time
      * @param limit how many tickets to return at most
@@ -20,8 +20,9 @@ public interface SavedAnalysisRepository extends JpaRepository<SavedAnalysis, Lo
     @Query("""
             select ticket from Ticket ticket
             left join SavedAnalysis analysis on analysis.ticketId = ticket.id
-            where analysis.ticketId is null
-               or (analysis.state = AnalysisState.WAITING and analysis.nextTryAt <= :now)
+            where ticket.status <> TicketStatus.RESOLVED
+              and (analysis.ticketId is null
+                   or (analysis.state = AnalysisState.WAITING and analysis.nextTryAt <= :now))
             order by ticket.id
             """)
     List<Ticket> findWaitingTickets(Instant now, Limit limit);

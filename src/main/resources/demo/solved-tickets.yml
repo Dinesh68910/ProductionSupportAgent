@@ -1,0 +1,539 @@
+# 50 invented, solved tickets: the knowledge that the agent searches in (Task 8).
+# All names, numbers and amounts are invented. DemoTicketLoader saves them in the tickets table.
+# number: below 1001, so that they never use the number of a real ticket.
+
+- number: 901
+  created: "2026-01-12"
+  sender: elena@example.com
+  subject: "Our emails land in the spam folder"
+  body: |
+    Customers find our policy emails in their spam folder since we changed the mail provider.
+  solution: |
+    The SPF and DKIM records of the new provider were missing in the DNS. Added both records,
+    and the emails arrive normally again.
+
+- number: 902
+  created: "2026-01-18"
+  sender: sanjay@example.com
+  subject: "UPI payments time out"
+  body: |
+    Customers who pay by UPI wait two minutes and then see "Payment timed out". Card payments
+    are fine.
+  solution: |
+    The UPI provider had changed the address of its service. Updated the address in the payment
+    settings and tested a payment of 1 rupee.
+
+- number: 903
+  created: "2026-01-24"
+  sender: victor@example.com
+  subject: "Browser warns that customer website is not secure"
+  body: |
+    Visitors of the customer website get the warning "Your connection is not private". Many of
+    them call us because they are worried.
+  solution: |
+    The TLS certificate had expired during the night. Installed the renewed certificate on both
+    web servers and set a reminder 30 days before the next expiry date.
+
+- number: 904
+  created: "2026-01-30"
+  sender: samuel@example.com
+  subject: "One-time password SMS not received"
+  body: |
+    Agents do not get the SMS with the one-time password, so they cannot finish the login. It
+    started around noon.
+  solution: |
+    The SMS provider had stopped our account because the prepaid balance was used up. The
+    balance was filled up, and a warning is now sent at 20 percent.
+
+- number: 905
+  created: "2026-02-05"
+  sender: chris@example.com
+  subject: "Agent commission is too low"
+  body: |
+    My commission statement for last month does not contain the four health policies I sold.
+  solution: |
+    The policies were assigned to the agent code of a former colleague. Changed the agent code
+    and included the amount in the next statement.
+
+- number: 906
+  created: "2026-02-11"
+  sender: daniel@example.com
+  subject: "Missing permission to approve claims"
+  body: |
+    I am new in the motor claims team. The Approve button gives "403 Forbidden - Role
+    CLAIM_APPROVER required".
+  solution: |
+    Asked the team manager to confirm in writing, then added the role CLAIM_APPROVER. The user
+    had to log out and in again.
+
+- number: 907
+  created: "2026-02-17"
+  sender: anjali@example.com
+  subject: "Renewal notice contains strange characters"
+  body: |
+    Names in Hindi are printed as question marks in the renewal notice.
+  solution: |
+    The print template used a font without Hindi letters. Changed the font to Noto Sans and
+    printed the 60 affected notices again.
+
+- number: 908
+  created: "2026-02-23"
+  sender: alan@example.com
+  subject: "How to transfer a motor policy to a new owner?"
+  body: |
+    A customer sold the car and wants to give the policy to the buyer. What must I do?
+  solution: |
+    Use Servicing, then Transfer of ownership, within 14 days after the sale. The new
+    registration certificate and the consent of both persons are needed. The no-claim bonus
+    stays with the seller.
+
+- number: 909
+  created: "2026-03-01"
+  sender: jyoti@example.com
+  subject: "Password reset email does not arrive"
+  body: |
+    I used "Forgot password" four times, but no email arrives. It is not in the spam folder
+    either.
+  solution: |
+    The user had an old email address in the profile. Corrected the address after checking the
+    identity, and the reset email arrived at once.
+
+- number: 910
+  created: "2026-03-07"
+  sender: sunita@example.com
+  subject: "Customer portal down after the weekend release"
+  body: |
+    Since the release on Sunday the customer portal only shows "500 Internal Server Error" on
+    the first page.
+  solution: |
+    The new version needed a setting that was missing on the production server. Went back to the
+    old version, added the setting and installed the release again in the evening.
+
+- number: 911
+  created: "2026-03-13"
+  sender: deepa@example.com
+  subject: "Claims portal not reachable"
+  body: |
+    The claims portal does not open at all. The browser says "503 Service Unavailable". Nobody
+    can register a claim.
+  solution: |
+    The application had run out of memory after a large export. Restarted it, increased the
+    memory from 4 GB to 8 GB and limited exports to 10,000 rows.
+
+- number: 912
+  created: "2026-03-19"
+  sender: george@example.com
+  subject: "No receipt after premium payment"
+  body: |
+    The payment goes through, but customers do not get a payment receipt by email. They ask us
+    for proof for their tax return.
+  solution: |
+    The email template for receipts had been renamed in the last release. Restored the old name
+    and sent the missing receipts again.
+
+- number: 913
+  created: "2026-03-25"
+  sender: shreya@example.com
+  subject: "When is the next planned maintenance?"
+  body: |
+    We plan a training in the policy system in the evening. Is any maintenance planned this
+    week?
+  solution: |
+    Maintenance is always on the second Sunday of the month from 1:00 to 5:00. The dates are in
+    the calendar on the intranet.
+
+- number: 914
+  created: "2026-03-31"
+  sender: priya@example.com
+  subject: "New employee needs access to the policy system"
+  body: |
+    A new colleague starts on Monday in Policy Servicing and needs a login for the policy
+    system.
+  solution: |
+    Created the user with the standard role POLICY_SERVICE after the manager filled in the
+    access form. Sent the first password by phone.
+
+- number: 915
+  created: "2026-04-06"
+  sender: bhavna@example.com
+  subject: "Claim status not updated after settlement"
+  body: |
+    The claim was paid last week, but the customer portal still shows "In review".
+  solution: |
+    The nightly status transfer to the portal had failed at one claim with an invalid date.
+    Corrected the date and started the transfer again.
+
+- number: 916
+  created: "2026-04-12"
+  sender: ritu@example.com
+  subject: "Logged out every few minutes"
+  body: |
+    The underwriting screen logs me out after about five minutes, even while I am typing. I lose
+    my entries.
+  solution: |
+    The session time had been set to 5 minutes by mistake during a security update. Set it back
+    to 30 minutes.
+
+- number: 917
+  created: "2026-04-18"
+  sender: imran@example.com
+  subject: "Premium received but policy shows Payment Pending"
+  body: |
+    The bank confirmed the premium three days ago, but the policy still has the status "Payment
+    Pending". The customer is afraid of losing the cover.
+  solution: |
+    The message from the payment gateway had not reached the policy system. Ran the payment
+    reconciliation job for that day, and the status changed to Paid. The job now runs every
+    night.
+
+- number: 918
+  created: "2026-04-24"
+  sender: rohan@example.com
+  subject: "Tax calculated wrongly on health premium"
+  body: |
+    The tax on health policies is still calculated with the old rate since the first of the
+    month.
+  solution: |
+    The new tax rate was saved with a wrong start date. Corrected the date in the tax table and
+    calculated 45 quotes again.
+
+- number: 919
+  created: "2026-04-30"
+  sender: thomas@example.com
+  subject: "Daily claims report has no rows"
+  body: |
+    The daily claims settlement report came with the headings only. Finance needs the numbers
+    for the reconciliation today.
+  solution: |
+    The report ran before the nightly data load was finished. Ran it again by hand and moved its
+    start from 1:00 to 4:00.
+
+- number: 920
+  created: "2026-05-06"
+  sender: usha@example.com
+  subject: "Nominee is missing after system migration"
+  body: |
+    The nominee of a life policy is empty since the data was moved to the new system. The old
+    system shows a name.
+  solution: |
+    The migration had skipped nominees without a date of birth. Imported 212 missing nominees
+    from the backup of the old system.
+
+- number: 921
+  created: "2026-05-12"
+  sender: kabir@example.com
+  subject: "Agent portal account locked"
+  body: |
+    I entered an old password a few times and now get "ERR-1042: Account locked". I have
+    appointments with customers today.
+  solution: |
+    Checked the agent code and phone number, then unlocked the account in the user
+    administration. The agent set a new password with the link "Forgot password".
+
+- number: 922
+  created: "2026-05-18"
+  sender: nikhil@example.com
+  subject: "Customers get the same reminder several times"
+  body: |
+    Some customers received the renewal reminder five times today and are complaining.
+  solution: |
+    The reminder job was running on two servers at the same time. Switched it off on the second
+    server and added a lock, so that only one can run.
+
+- number: 923
+  created: "2026-05-24"
+  sender: omar@example.com
+  subject: "Login loop after new browser version"
+  body: |
+    After the browser update I enter my password and land on the login page again. There is no
+    error message.
+  solution: |
+    The browser refused the login cookie because its SameSite setting was missing. Added the
+    setting. Until then, users could work with another browser.
+
+- number: 924
+  created: "2026-05-30"
+  sender: neha@example.com
+  subject: "Premium payment page shows error 502"
+  body: |
+    The premium payment page has shown "502 Bad Gateway" since 8:40 today. No customer can pay
+    online, and the phones do not stop ringing.
+  solution: |
+    The payment service had stopped because its server disk was full of old log files. Deleted
+    the old logs, restarted the payment service and tested one payment. Added a daily job that
+    removes logs older than 14 days.
+
+- number: 925
+  created: "2026-06-05"
+  sender: lata@example.com
+  subject: "Discount code is not accepted"
+  body: |
+    The discount code of the spring campaign gives "Code not valid" for all customers.
+  solution: |
+    The campaign had been entered with the year 2025. Corrected the validity dates in the
+    campaign settings.
+
+- number: 926
+  created: "2026-06-11"
+  sender: rekha@example.com
+  subject: "Refund not received after policy cancellation"
+  body: |
+    A customer cancelled the policy within the free-look period three weeks ago and still has no
+    refund.
+  solution: |
+    The refund was waiting for approval, because amounts above 25,000 need a second person. The
+    finance manager approved it, and the money was paid the next day.
+
+- number: 927
+  created: "2026-06-17"
+  sender: swati@example.com
+  subject: "Renewal reminders are not sent"
+  body: |
+    Customers have not received any renewal reminder since Monday. Usually we send about 300
+    emails a day.
+  solution: |
+    The mail server refused our emails because the password of the sending account had expired.
+    Set a new password and sent the missing reminders.
+
+- number: 928
+  created: "2026-06-23"
+  sender: ganesh@example.com
+  subject: "How can a nominee be changed?"
+  body: |
+    A customer wants to replace the nominee of a life policy after the wedding. Where can I do
+    this?
+  solution: |
+    Open the policy, choose Servicing, then Nominee, then Change. Upload the signed nomination
+    form and an identity document of the new nominee.
+
+- number: 929
+  created: "2026-06-29"
+  sender: jacob@example.com
+  subject: "Policy lapsed although premium was paid"
+  body: |
+    The policy was set to "Lapsed" on Friday, but the customer paid on time.
+  solution: |
+    The payment was booked to an old policy number. Moved the payment to the right policy and
+    reactivated it without a gap in the cover.
+
+- number: 930
+  created: "2026-07-05"
+  sender: vivek@example.com
+  subject: "Upload of claim photos fails"
+  body: |
+    Customers cannot upload photos of the damage. They get "413 Request Entity Too Large".
+  solution: |
+    New phones take photos of more than 5 MB, which was our limit. Raised the upload limit to 20
+    MB on the web server and in the application.
+
+- number: 931
+  created: "2026-07-11"
+  sender: peter@example.com
+  subject: "Scanned documents missing in the claim"
+  body: |
+    The hospital bills were scanned yesterday, but the document tab of the claim is empty.
+  solution: |
+    The scan import had stopped at a damaged file. Moved this file away and started the import
+    again. All 310 documents were assigned to their claims.
+
+- number: 932
+  created: "2026-07-17"
+  sender: ruth@example.com
+  subject: "How do I export claims to Excel?"
+  body: |
+    I need a list of all motor claims of this quarter in Excel. Is there a function for it?
+  solution: |
+    In the claims search, set the filter, then choose Actions and Export. One export can contain
+    up to 10,000 rows.
+
+- number: 933
+  created: "2026-07-23"
+  sender: nisha@example.com
+  subject: "Monthly premium report does not match the ledger"
+  body: |
+    The total of the premium report is lower than the total in the ledger. The difference is
+    about 2 percent.
+  solution: |
+    Cancelled and reactivated policies were left out by the report filter. Corrected the filter
+    and sent the report again.
+
+- number: 934
+  created: "2026-07-29"
+  sender: meena@example.com
+  subject: "Change the due date of the premium"
+  body: |
+    Can a customer move the premium due date from the 5th to the 20th of the month?
+  solution: |
+    Yes, once per policy year. Open the policy, choose Billing, then Due date. The change starts
+    with the next premium.
+
+- number: 935
+  created: "2026-08-04"
+  sender: yusuf@example.com
+  subject: "Customer appears twice in the system"
+  body: |
+    One customer has two customer numbers, and the policies are split between them.
+  solution: |
+    Joined both records with the merge function after checking the date of birth and tax number.
+    The older customer number stays active.
+
+- number: 936
+  created: "2026-08-10"
+  sender: sneha@example.com
+  subject: "Quote cannot be saved"
+  body: |
+    When I save a quote for a home policy, I get "QTE-207: Mandatory field missing", but all
+    fields are filled in.
+  solution: |
+    The field "Year of construction" was hidden on small screens. Changed the page so that it is
+    always visible.
+
+- number: 937
+  created: "2026-08-16"
+  sender: kavya@example.com
+  subject: "No-claim bonus missing in motor quote"
+  body: |
+    A motor quote ignores the no-claim bonus of 25 percent, so the premium is too high.
+  solution: |
+    The bonus was only read for policies that were moved from another insurer. Fixed the rule in
+    the premium calculation and calculated the open quotes again.
+
+- number: 938
+  created: "2026-08-22"
+  sender: arun@example.com
+  subject: "Card payments rejected for everybody"
+  body: |
+    Every credit card payment ends with "PAY-401: Gateway authentication failed". Paying by bank
+    transfer still works.
+  solution: |
+    The API key of the payment gateway had expired. Created a new key in the gateway account,
+    saved it in the password vault and restarted the payment service.
+
+- number: 939
+  created: "2026-08-28"
+  sender: maria@example.com
+  subject: "Policy document shows wrong customer address"
+  body: |
+    The printed policy still has the old address, although the new address is visible in the
+    customer screen.
+  solution: |
+    The document service used a saved copy of the customer data. Cleared this cache and created
+    the document again. The cache is now emptied at every address change.
+
+- number: 940
+  created: "2026-09-03"
+  sender: tara@example.com
+  subject: "Mobile app shows only a loading circle"
+  body: |
+    The mobile app does not get past the loading circle after the start. It is the same on
+    Android and iPhone. The website works.
+  solution: |
+    The app server refused connections because its limit of 200 connections was reached. Raised
+    the limit and fixed a connection that was never closed.
+
+- number: 941
+  created: "2026-09-09"
+  sender: farhan@example.com
+  subject: "Age calculated incorrectly in life quote"
+  body: |
+    For a customer born on 29 February, the life quote shows an age that is one year too low.
+  solution: |
+    The age calculation did not handle leap years. Replaced it with the standard date function
+    and added a test for 29 February.
+
+- number: 942
+  created: "2026-09-15"
+  sender: olivia@example.com
+  subject: "Policy search takes very long at month end"
+  body: |
+    Searching for a policy takes more than a minute on the last days of the month. On other days
+    it is fast.
+  solution: |
+    The month-end reports used the same database at the same time. Moved the reports to the copy
+    of the database and to 2 o'clock at night.
+
+- number: 943
+  created: "2026-09-21"
+  sender: dev@example.com
+  subject: "Which documents are needed for a health claim?"
+  body: |
+    A customer asks which papers must be sent for a hospital stay that was paid privately.
+  solution: |
+    The customer needs the claim form, the discharge summary, the original bills with receipts
+    and a cancelled cheque. The list is also in the help page of the claims portal.
+
+- number: 944
+  created: "2026-09-27"
+  sender: leela@example.com
+  subject: "Automatic monthly debit did not run"
+  body: |
+    The monthly premium debit planned for the 5th was not sent to the banks. About 900 policies
+    are affected.
+  solution: |
+    The scheduler had been switched off during maintenance and was not started again. Started it
+    and ran the debit job by hand. Added a check to the maintenance list.
+
+- number: 945
+  created: "2026-10-03"
+  sender: pooja@example.com
+  subject: "Customer was charged twice for one renewal"
+  body: |
+    A customer clicked the Pay button twice because the page was slow. The renewal premium was
+    taken from the card two times.
+  solution: |
+    Confirmed both payments in the gateway report and refunded the second one. The Pay button is
+    now disabled after the first click.
+
+- number: 946
+  created: "2026-10-09"
+  sender: harish@example.com
+  subject: "Hospitals cannot send cashless claims"
+  body: |
+    All hospitals get "503 Service Unavailable" when they send a cashless request. Patients are
+    waiting at the desks.
+  solution: |
+    The message queue between the hospital interface and the claims system was full. Restarted
+    the queue consumer, and the waiting requests were processed within 20 minutes.
+
+- number: 947
+  created: "2026-10-15"
+  sender: manoj@example.com
+  subject: "Claims portal extremely slow"
+  body: |
+    Opening a claim takes several minutes in every branch, and sometimes the screen ends with
+    "504 Gateway Timeout".
+  solution: |
+    A database index on the claims table was missing after the last update, so each search read
+    the whole table. Created the index again. Claims open in one second now.
+
+- number: 948
+  created: "2026-10-21"
+  sender: ashok@example.com
+  subject: "Policy PDF cannot be downloaded"
+  body: |
+    The button "Download Policy PDF" ends with "PDF-500: Document generation failed" for each
+    policy I try.
+  solution: |
+    The font folder of the document service was missing after a server move. Copied the fonts
+    and restarted the document service.
+
+- number: 949
+  created: "2026-10-27"
+  sender: geeta@example.com
+  subject: "Former employee can still log in"
+  body: |
+    A colleague who left the company last month is still active in the claims system. Please
+    remove the access.
+  solution: |
+    Disabled the account and checked the log: there was no login after the last working day. The
+    HR system now reports leavers to us every day.
+
+- number: 950
+  created: "2026-11-02"
+  sender: naveen@example.com
+  subject: "Agent portal unavailable in the south region"
+  body: |
+    Agents in the south region cannot open the agent portal. Other regions can work normally.
+  solution: |
+    A firewall rule blocked the addresses of the south region after a network change. The
+    network team corrected the rule.
