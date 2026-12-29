@@ -98,6 +98,25 @@ class TicketControllerTests {
                 .andExpect(content().string(containsString("There are no tickets here.")));
     }
 
+    /** The numbers count all tickets, also when a filter is on. */
+    @Test
+    void showsNumberOfTicketsByStatus() throws Exception {
+        service.create("<3@example.com>", "asha@example.com", "Report", "x");
+
+        open("/tickets?status=RESOLVED")
+                .andExpect(content().string(containsString("All <span class=\"count\">3</span>")));
+    }
+
+    /** Right after the installation there is nothing to count. */
+    @Test
+    void opensWithoutAnyTicket() throws Exception {
+        database.sql("DELETE FROM tickets").update();
+
+        open("/tickets").andExpect(status().isOk())
+                .andExpect(content().string(containsString("There are no tickets here.")))
+                .andExpect(content().string(containsString("All <span class=\"count\">0</span>")));
+    }
+
     @Test
     void searchesByNumber() throws Exception {
         open("/tickets?number=" + newTicket.getNumber())
@@ -182,7 +201,8 @@ class TicketControllerTests {
 
         analyses.analyzeNext();
 
-        open("/tickets").andExpect(content().string(containsString("OUTAGE, HIGH")));
+        open("/tickets").andExpect(content().string(containsString(">Outage</span>")))
+                .andExpect(content().string(containsString("class=\"status HIGH\">High</span>")));
         open(page).andExpect(content().string(containsString("The &lt;b&gt;payment page&lt;/b&gt; is down.")))
                 .andExpect(content().string(containsString("Written by AI. It can be wrong.")));
     }

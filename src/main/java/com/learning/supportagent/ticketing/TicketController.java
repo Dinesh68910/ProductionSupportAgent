@@ -9,6 +9,7 @@ import com.learning.supportagent.ticketing.suggestion.SavedSuggestion;
 import com.learning.supportagent.ticketing.suggestion.SuggestionService;
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -46,7 +47,8 @@ public class TicketController {
     }
 
     /**
-     * Shows the ticket list. A number search looks at all tickets, whatever their status.
+     * Shows the ticket list, and above it how many tickets have which status. A number search looks at
+     * all tickets, whatever their status.
      *
      * @param status show only this status; all tickets if it is missing
      * @param number search text such as {@code TKT-1001} or {@code 1001}; no search if it is blank
@@ -61,7 +63,10 @@ public class TicketController {
         Page<Ticket> tickets = searching
                 ? new PageImpl<>(service.findByNumber(number).map(List::of).orElse(List.of()))
                 : service.list(status, page);
+        Map<TicketStatus, Long> counts = service.countByStatus();
         model.addAttribute("tickets", tickets);
+        model.addAttribute("counts", counts);
+        model.addAttribute("total", counts.values().stream().mapToLong(Long::longValue).sum());
         model.addAttribute("analyses", analyses.ofAll(tickets.getContent()));
         model.addAttribute("suggestions", suggestions.ofAll(tickets.getContent()));
         model.addAttribute("statuses", TicketStatus.values());

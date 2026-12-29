@@ -38,4 +38,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
      * @param page which page, how many tickets on it, and in which order
      */
     Page<Ticket> findByStatus(TicketStatus status, Pageable page);
+
+    /** Counts the tickets with this status. */
+    long countByStatus(TicketStatus status);
 }

@@ -4,7 +4,9 @@ import com.learning.supportagent.ticketing.login.AppUser;
 import com.learning.supportagent.ticketing.login.AppUserRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -106,6 +108,19 @@ public class TicketService {
         Pageable wanted = PageRequest.of(Math.max(page, 0), TICKETS_PER_PAGE,
                 Sort.by("id").descending());
         return status == null ? tickets.findAll(wanted) : tickets.findByStatus(status, wanted);
+    }
+
+    /**
+     * Counts all tickets by status, for the numbers above the ticket list.
+     *
+     * @return every status in the order of {@link TicketStatus}; 0 if no ticket has it
+     */
+    public Map<TicketStatus, Long> countByStatus() {
+        Map<TicketStatus, Long> counts = new EnumMap<>(TicketStatus.class);
+        for (TicketStatus status : TicketStatus.values()) {
+            counts.put(status, tickets.countByStatus(status));
+        }
+        return counts;
     }
 
     /**

@@ -56,6 +56,7 @@ One simple sentence for each word, and where you find it in this project.
 
 | Word | Meaning | Here |
 |---|---|---|
+| **Monitoring** | Watching an AI while people use it, for example how often they reject its answers | Dashboard, 12.3 |
 | **Workflow** | Java decides every step; the model only answers questions | The app |
 | **Agent (strict meaning)** | The model decides itself what to do next | `FixAgent`, test only, 9.4 |
 | **Tool calling** | The model asks Java to run a method and gets the result | `TicketSearchTool`, 9.4 |

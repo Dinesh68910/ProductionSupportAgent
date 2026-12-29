@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="|${ticket.number} - Support tickets|">Ticket</title>
+    <title th:text="|${ticket.number} - Support Agent|">Ticket</title>
+    <link rel="icon" th:href="@{/css/logo.svg}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body>
-<header th:replace="~{fragments :: topBar}"></header>
+<body class="with-panel">
+<header th:replace="~{fragments :: sidePanel('tickets')}"></header>
 <main class="content">
     <p><a th:href="@{/tickets}">Back to all tickets</a></p>
     <h1 class="subject">

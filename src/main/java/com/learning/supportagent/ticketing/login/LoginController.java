@@ -13,9 +13,9 @@ public class LoginController {
         return "login";
     }
 
-    /** Sends the start address, where people land after the login, on to the ticket list. */
+    /** Sends the start address, where people land after the login, on to the dashboard. */
     @GetMapping("/")
     String home() {
-        return "redirect:/tickets";
+        return "redirect:/dashboard";
     }
 }

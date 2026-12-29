@@ -3,64 +3,71 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Support tickets</title>
+    <title>Tickets - Support Agent</title>
+    <link rel="icon" th:href="@{/css/logo.svg}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body>
-<header th:replace="~{fragments :: topBar}"></header>
+<body class="with-panel">
+<header th:replace="~{fragments :: sidePanel('tickets')}"></header>
 <main class="content">
-    <h1>Tickets</h1>
 
-    <div class="list-tools">
-        <nav class="filter" aria-label="Filter by status">
-            <a th:href="@{/tickets}"
-               th:attr="aria-current=${status == null and number.isEmpty()} ? 'page'">All</a>
-            <a th:each="option : ${statuses}" th:href="@{/tickets(status=${option.name()})}"
-               th:attr="aria-current=${option == status} ? 'page'" th:text="${option.label}">New</a>
-        </nav>
-        <form class="search" method="get" th:action="@{/tickets}" role="search">
-            <label for="number">Ticket number</label>
-            <input id="number" name="number" th:value="${number}" placeholder="TKT-1001">
-            <button type="submit">Search</button>
-        </form>
-    </div>
+    <!-- The numbers in the filter count all tickets, whatever the filter shows. -->
+    <section class="panel ticket-list" aria-labelledby="list-title">
+        <div class="list-tools">
+            <h1 id="list-title">Tickets</h1>
+            <nav class="filter" aria-label="Filter by status">
+                <a th:href="@{/tickets}"
+                   th:attr="aria-current=${status == null and number.isEmpty()} ? 'page'">All <span class="count" th:text="${total}">57</span></a>
+                <a th:each="option : ${statuses}" th:href="@{/tickets(status=${option.name()})}"
+                   th:attr="aria-current=${option == status} ? 'page'">[[${option.label}]] <span class="count" th:text="${counts.get(option)}">7</span></a>
+            </nav>
+        </div>
 
-    <!-- th:text shows the content as plain text, so HTML in an email cannot run in this page. -->
-    <div class="table-box" th:unless="${tickets.isEmpty()}">
-        <table>
+        <!-- th:text shows the content as plain text, so HTML in an email cannot run in this page. -->
+        <table th:unless="${tickets.isEmpty()}">
             <thead>
-            <tr><th>Number</th><th>Subject</th><th>Sender</th><th>Status</th><th>AI analysis</th><th>Assigned to</th><th>Created</th></tr>
+            <tr><th>Number</th><th>Subject and sender</th><th>Status</th><th>AI analysis</th><th>Assigned to</th><th>Created</th></tr>
             </thead>
             <tbody>
-            <tr th:each="ticket : ${tickets}" th:with="analysis=${analyses.get(ticket.id)}">
+            <!-- "owner" is the person; without one, the team that was chosen for the ticket. -->
+            <tr th:each="ticket : ${tickets}"
+                th:with="analysis=${analyses.get(ticket.id)}, owner=${ticket.assignee?.name ?: suggestions.get(ticket.id)?.team}">
                 <td class="short"><a th:href="@{/tickets/{id}(id=${ticket.id})}" th:text="${ticket.number}">TKT-1001</a></td>
-                <td class="subject" th:text="${ticket.subject.isBlank()} ? '(no subject)' : ${ticket.subject}">Subject</td>
-                <td th:text="${ticket.sender}">Sender</td>
-                <td class="short"><span class="status" th:classappend="${ticket.status.name()}"
+                <td class="subject"><span th:text="${ticket.subject.isBlank()} ? '(no subject)' : ${ticket.subject}">Subject</span>
+                    <span class="sender" th:text="${ticket.sender}">Sender</span></td>
+                <td class="short" data-label="Status"><span class="status" th:classappend="${ticket.status.name()}"
                                         th:text="${ticket.status.label}">New</span></td>
-                <td class="short" th:switch="${analysis?.state?.name()}">
-                    <span th:case="'DONE'" th:text="|${analysis.category}, ${analysis.urgency}|">OUTAGE, HIGH</span>
+                <td class="short" data-label="AI analysis" th:switch="${analysis?.state?.name()}">
+                    <th:block th:case="'DONE'">
+                        <span class="category" th:text="${#strings.capitalize(#strings.toLowerCase(analysis.category))}">Outage</span>
+                        <span class="status" th:classappend="${analysis.urgency.name()}"
+                              th:text="${#strings.capitalize(#strings.toLowerCase(analysis.urgency))}">High</span>
+                    </th:block>
                     <span th:case="'MANUAL_REVIEW'" class="status MANUAL_REVIEW">Manual review</span>
-                    <span th:case="*" th:text="${ticket.status.name() == 'RESOLVED'} ? 'Not analyzed' : 'Waiting'">Waiting</span>
+                    <span th:case="*" class="sender" th:text="${ticket.status.name() == 'RESOLVED'} ? 'Not analyzed' : 'Waiting'">Waiting</span>
                 </td>
-                <!-- The person; without one, the team that was chosen for the ticket. -->
-                <td th:text="${ticket.assignee?.name} ?: (${suggestions.get(ticket.id)?.team} ?: 'Nobody')">Nobody</td>
-                <td class="short" th:text="${#temporals.format(ticket.createdAt, 'dd MMM yyyy, HH:mm')}">Date</td>
+                <td data-label="Assigned to">
+                    <span class="person" th:if="${owner != null}">
+                        <span class="avatar small" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(owner, 0, 1))}">D</span>
+                        <span th:text="${owner}">Dinesh</span></span>
+                    <span class="sender" th:if="${owner == null}">Nobody</span>
+                </td>
+                <td class="short" data-label="Created" th:text="${#temporals.format(ticket.createdAt, 'dd MMM yyyy, HH:mm')}">Date</td>
             </tr>
             </tbody>
         </table>
-    </div>
 
-    <p class="message" role="status" th:if="${tickets.isEmpty()}"
-       th:text="${number.isEmpty()} ? 'There are no tickets here.' : |No ticket has the number ${number}.|">Empty</p>
+        <p class="message" role="status" th:if="${tickets.isEmpty()}"
+           th:text="${number.isEmpty()} ? 'There are no tickets here.' : |No ticket has the number ${number}.|">Empty</p>
 
-    <nav class="pages" aria-label="Pages" th:if="${tickets.totalPages > 1}">
-        <a th:if="${tickets.hasPrevious()}"
-           th:href="@{/tickets(status=${status?.name()}, page=${tickets.number - 1})}">Newer</a>
-        <span th:text="|Page ${tickets.number + 1} of ${tickets.totalPages}|">Page 1 of 2</span>
-        <a th:if="${tickets.hasNext()}"
-           th:href="@{/tickets(status=${status?.name()}, page=${tickets.number + 1})}">Older</a>
-    </nav>
+        <nav class="pages" aria-label="Pages" th:if="${tickets.totalPages > 1}">
+            <a th:if="${tickets.hasPrevious()}"
+               th:href="@{/tickets(status=${status?.name()}, page=${tickets.number - 1})}">Newer</a>
+            <span th:text="|Page ${tickets.number + 1} of ${tickets.totalPages}|">Page 1 of 2</span>
+            <a th:if="${tickets.hasNext()}"
+               th:href="@{/tickets(status=${status?.name()}, page=${tickets.number + 1})}">Older</a>
+        </nav>
+    </section>
 </main>
 </body>
 </html>

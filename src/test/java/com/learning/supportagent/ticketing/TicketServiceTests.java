@@ -8,6 +8,7 @@ import com.learning.supportagent.ticketing.login.AppUser;
 import com.learning.supportagent.ticketing.login.AppUserRepository;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -67,6 +68,16 @@ class TicketServiceTests {
                 List.of("<1@example.com>", "<our-reply@example.com>"))).contains(ticket);
 
         assertThat(messages.findByTicketIdOrderById(ticket.getId())).hasSize(1);
+    }
+
+    @Test
+    void countsTicketsByStatus() {
+        service.create("<2@example.com>", "ravi@example.com", "Login", "x");
+        service.update(ticket.getId(), new TicketForm(0, TicketStatus.RESOLVED, null, "Reset"));
+
+        assertThat(service.countByStatus()).containsExactly(
+                Map.entry(TicketStatus.NEW, 1L), Map.entry(TicketStatus.IN_PROGRESS, 0L),
+                Map.entry(TicketStatus.RESOLVED, 1L));
     }
 
     /** Only tickets of this person count towards the reply limit. */

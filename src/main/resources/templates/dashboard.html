@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard - Support Agent</title>
+    <link rel="icon" th:href="@{/css/logo.svg}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="with-panel">
+<header th:replace="~{fragments :: sidePanel('dashboard')}"></header>
+<main class="content">
+
+    <div class="summary">
+        <div class="welcome">
+            <h1>Welcome back, <span th:text="${userName}">Dinesh</span></h1>
+            <ul class="shares" aria-label="Share of all tickets" th:if="${total > 0}">
+                <li th:each="option : ${statuses}" th:if="${counts.get(option) > 0}" th:with="count=${counts.get(option)}"
+                    th:style="|flex-grow: ${count}|">
+                    <span th:text="${option.label}">New</span>
+                    <span class="bar" th:classappend="${option.name()}"
+                          th:text="|${#numbers.formatDecimal(100.0 * count / total, 1, 0)}%|">20%</span>
+                </li>
+            </ul>
+        </div>
+        <dl class="figures">
+            <div><dt>Open tickets</dt><dd th:text="${numbers.open}">7</dd></div>
+            <div><dt>New today</dt><dd th:text="${numbers.newToday}">1</dd></div>
+            <div><dt>High urgency</dt><dd th:text="${numbers.highUrgency}">2</dd></div>
+            <div><dt>Waiting for your decision</dt><dd th:text="${numbers.toDecide}">1</dd></div>
+        </dl>
+    </div>
+
+    <div class="widgets">
+        <section class="panel widget chart" aria-labelledby="chart-title">
+            <div class="widget-top">
+                <h2 id="chart-title">New tickets</h2>
+                <nav class="filter" aria-label="Time of the chart">
+                    <a th:each="option : ${periods}" th:href="@{/dashboard(period=${option.name()})}" th:text="${option.label}"
+                       th:attr="aria-current=${option == chart.period} ? 'true'">30 days</a>
+                </nav>
+            </div>
+            <p class="help" th:if="${chart.total() > 0}"
+               th:text="|${chart.total()} in this time. Busiest: ${chart.busiest()}.|">23 in this time. Busiest: Mon 28 Dec.</p>
+            <!-- TicketChart calculates the positions. The mouse over a day shows its number, with CSS only. -->
+            <div class="plot" th:if="${chart.total() > 0}">
+                <ol class="scale" aria-hidden="true"><li th:each="number : ${chart.scale()}" th:text="${number}">5</li></ol>
+                <div class="drawing">
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                        <path class="area" th:attr="d=${chart.area()}"/><path class="line" th:attr="d=${chart.line()}"/>
+                    </svg>
+                    <ol class="points">
+                        <li th:each="point : ${chart.points()}">
+                            <span class="dot" th:style="|top: ${point.y}%|"></span>
+                            <span class="tip"><span th:text="${point.name}">Mon 28 Dec</span>: <strong th:text="${point.tickets}">3</strong></span>
+                            <span class="day" aria-hidden="true" th:if="${point.shortName != null}" th:text="${point.shortName}">28 Dec</span>
+                        </li>
+                    </ol>
+                </div>
+            </div>
+            <p class="message" th:if="${chart.total() == 0}">No new tickets in this time.</p>
+        </section>
+
+        <section class="widget blue-card" aria-labelledby="assignment-title">
+            <h2 id="assignment-title">Needs assignment</h2>
+            <p th:text="${numbers.withoutPerson == 0} ? 'Every open ticket has a person.'
+                        : (${numbers.withoutPerson == 1} ? '1 open ticket has no person yet.'
+                        : |${numbers.withoutPerson} open tickets have no person yet.|)">7 open tickets have no person yet.</p>
+            <dl class="tilted">
+                <div><dt>Without a person</dt><dd th:text="${numbers.withoutPerson}">7</dd></div>
+                <div><dt>High urgency</dt><dd th:text="${numbers.highWithoutPerson}">2</dd></div>
+            </dl>
+            <a th:href="@{/tickets}">Show all tickets</a>
+        </section>
+
+        <div class="stack">
+            <section class="panel widget" aria-labelledby="ai-title">
+                <h2 id="ai-title">What the AI did</h2>
+                <p class="help">All tickets that the AI has finished.</p>
+                <dl class="circles" th:if="${ai.total() > 0}">
+                    <div><dt>Fix suggested</dt>
+                        <dd><span class="circle"><i th:style="|width: ${ai.circle(ai.fixSuggested)}%|"></i></span>
+                            <strong th:text="${ai.fixSuggested}">12</strong> <span th:text="|${ai.percent(ai.fixSuggested)}%|">60%</span></dd></div>
+                    <div><dt>Given to a team</dt>
+                        <dd><span class="circle"><i th:style="|width: ${ai.circle(ai.givenToTeam)}%|"></i></span>
+                            <strong th:text="${ai.givenToTeam}">7</strong> <span th:text="|${ai.percent(ai.givenToTeam)}%|">35%</span></dd></div>
+                    <div><dt>Manual review</dt>
+                        <dd><span class="circle"><i th:style="|width: ${ai.circle(ai.manualReview)}%|"></i></span>
+                            <strong th:text="${ai.manualReview}">1</strong> <span th:text="|${ai.percent(ai.manualReview)}%|">5%</span></dd></div>
+                </dl>
+                <p class="message" th:if="${ai.total() == 0}">The AI has not finished a ticket yet.</p>
+            </section>
+
+            <section class="panel widget" aria-labelledby="decisions-title">
+                <h2 id="decisions-title">Approved or rejected</h2>
+                <p class="help" th:text="${decisions.decided() == 0} ? 'Nobody has decided about a fix yet.'
+                            : |People rejected ${decisions.rejected} of ${decisions.decided()} fixes.|">People rejected 1 of 5 fixes.</p>
+                <dl class="three">
+                    <div><dt>Approved</dt><dd th:text="${decisions.approved}">4</dd></div>
+                    <div><dt>Rejected</dt><dd th:text="${decisions.rejected}">1</dd></div>
+                    <div><dt>Still open</dt><dd th:text="${decisions.open}">2</dd></div>
+                </dl>
+            </section>
+        </div>
+
+        <!-- th:text shows the content as plain text, so HTML in an email cannot run in this page. -->
+        <section class="panel widget" aria-labelledby="attention-title">
+            <h2 id="attention-title">Needs attention</h2>
+            <p class="help">Open tickets with high urgency or manual review, the oldest first.</p>
+            <ul class="cards" th:unless="${attention.isEmpty()}">
+                <li class="card" th:each="ticket : ${attention}">
+                    <p class="card-top">
+                        <span class="status" th:classappend="${ticket.manualReview} ? 'MANUAL_REVIEW' : 'HIGH'"
+                              th:text="${ticket.manualReview} ? 'Manual review' : 'High'">High</span>
+                        <span class="sender" th:text="|TKT-${ticket.id}|">TKT-1005</span>
+                    </p>
+                    <a class="card-title" th:href="@{/tickets/{id}(id=${ticket.id})}"
+                       th:text="${ticket.subject.isBlank()} ? '(no subject)' : ${ticket.subject}">Subject</a>
+                    <p class="sender" th:text="|${ticket.sender}, ${ticket.age()}|">Sender, 2 h ago</p>
+                    <p class="person" th:if="${ticket.owner != null}">
+                        <span class="avatar small" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(ticket.owner, 0, 1))}">D</span>
+                        <span th:text="${ticket.owner}">Dinesh</span></p>
+                    <p class="sender" th:if="${ticket.owner == null}">Nobody assigned</p>
+                </li>
+            </ul>
+            <p class="message" th:if="${attention.isEmpty()}">Nothing urgent at the moment.</p>
+        </section>
+
+        <section class="panel widget" aria-labelledby="categories-title" th:with="most=${categories[0].tickets}">
+            <h2 id="categories-title">Categories</h2>
+            <p class="help">Chosen by the AI. They decide the team.</p>
+            <dl class="bars" th:if="${most > 0}">
+                <div th:each="row : ${categories}">
+                    <dt th:text="${#strings.capitalize(#strings.toLowerCase(row.category))}">Outage</dt>
+                    <dd><strong th:text="${row.tickets}">9</strong><i th:style="|width: ${100 * row.tickets / most}%|"></i></dd>
+                </div>
+            </dl>
+            <p class="message" th:if="${most == 0}">The AI has not analyzed a ticket yet.</p>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -29,6 +29,7 @@ email --> ticket and reply --> AI analysis --> search in solved tickets --> sugg
 | [Task 9](task-09-suggest-fix.md) | Suggested fix or team | RAG, checking the source, tools and agents |
 | [Task 10](task-10-approval.md) | Approve and reject | Feedback, growing knowledge |
 | [Task 11](task-11-test-and-demo.md) | Measurement and demo | Evaluation from end to end |
+| [Task 12](task-12-design.md) | New design, side panel and dashboard | Watching an AI in use |
 
 Words you forgot: [ai-glossary.md](ai-glossary.md). Presenting it: [demo-script.md](../demo-script.md).
 

@@ -3,22 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Log in - Support tickets</title>
+    <title>Log in - Support Agent</title>
+    <link rel="icon" th:href="@{/css/logo.svg}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body class="login-page">
-<main class="login-box">
-    <h1>Support tickets</h1>
-    <p class="message error" role="alert" th:if="${param.error}">The email address or password is wrong.</p>
-    <p class="message" role="status" th:if="${param.logout}">You are logged out.</p>
-    <!-- th:action also adds the hidden CSRF token. -->
-    <form method="post" th:action="@{/login}">
-        <label for="username">Email address</label>
-        <input id="username" name="username" type="email" autocomplete="username" required autofocus>
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
-        <button type="submit">Log in</button>
-    </form>
-</main>
+<div class="login-frame">
+    <main class="login-box">
+        <span class="brand"><img th:src="@{/css/logo.svg}" alt="" width="32" height="32">Support Agent</span>
+        <h1>Welcome back</h1>
+        <p class="message error" role="alert" th:if="${param.error}">The email address or password is wrong.</p>
+        <p class="message" role="status" th:if="${param.logout}">You are logged out.</p>
+        <!-- th:action also adds the hidden CSRF token. -->
+        <form method="post" th:action="@{/login}">
+            <label for="username">Email address</label>
+            <input id="username" name="username" type="email" autocomplete="username" required autofocus>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button type="submit">Log in</button>
+        </form>
+    </main>
+    <aside class="login-steps">
+        <p>The agent prepares the answer. You decide.</p>
+        <ol>
+            <li>An email becomes a ticket</li>
+            <li>AI looks for a similar solved ticket</li>
+            <li>You approve or reject the fix</li>
+        </ol>
+    </aside>
+</div>
 </body>
 </html>

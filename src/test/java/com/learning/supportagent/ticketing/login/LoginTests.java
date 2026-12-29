@@ -51,7 +51,7 @@ class LoginTests {
 
     /** Without a login, every page leads to the login page, also one that does not exist. */
     @ParameterizedTest
-    @CsvSource({"/", "/tickets", "/something-new"})
+    @CsvSource({"/", "/dashboard", "/tickets", "/something-new"})
     void sendsVisitorToLogin(String page) throws Exception {
         browser.perform(get(page))
                 .andExpect(status().is3xxRedirection())
@@ -83,12 +83,12 @@ class LoginTests {
                 .andExpect(redirectedUrl("/login?error"));
     }
 
-    /** The start address leads to the ticket list, which shows who is logged in. */
+    /** The start address leads to the dashboard, which shows who is logged in. */
     @Test
-    void showsNameOnTicketList() throws Exception {
+    void showsNameOnDashboard() throws Exception {
         browser.perform(get("/").with(user("roja@example.com").roles("ADMIN")))
-                .andExpect(redirectedUrl("/tickets"));
-        browser.perform(get("/tickets").with(user("roja@example.com").roles("ADMIN")))
+                .andExpect(redirectedUrl("/dashboard"));
+        browser.perform(get("/dashboard").with(user("roja@example.com").roles("ADMIN")))
                 .andExpect(content().string(containsString("Roja")));
     }
 

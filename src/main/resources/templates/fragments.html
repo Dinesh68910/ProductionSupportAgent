@@ -1,11 +1,27 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- The bar at the top of every page after the login. -->
-<header class="top-bar" th:fragment="topBar">
-    <a class="home" th:href="@{/tickets}">Support tickets</a>
-    <form method="post" th:action="@{/logout}">
-        <span th:text="${userName}">Name</span>
+<!--
+    The panel on the left of every page after the login; on a phone it is at the top.
+    active: which page of the menu is open, "dashboard" or "tickets".
+    "number" is the text of the last search, if there was one.
+-->
+<header class="side-panel" th:fragment="sidePanel(active)">
+    <a class="brand" th:href="@{/dashboard}"><img th:src="@{/css/logo.svg}" alt="" width="32" height="32">Support Agent</a>
+    <nav class="menu" aria-label="Main menu">
+        <a th:href="@{/dashboard}" th:attr="aria-current=${active == 'dashboard'} ? 'true'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg>Dashboard</a>
+        <a th:href="@{/tickets}" th:attr="aria-current=${active == 'tickets'} ? 'true'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v12"/></svg>Tickets</a>
+    </nav>
+    <form class="search" method="get" th:action="@{/tickets}" role="search">
+        <label class="hidden-label" for="number">Ticket number</label>
+        <input id="number" name="number" th:value="${number}" placeholder="Find TKT-1001">
+        <button type="submit" class="secondary">Search</button>
+    </form>
+    <form class="account" method="post" th:action="@{/logout}">
+        <span class="avatar" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(userName, 0, 1))}">D</span>
+        <span class="user-name" th:text="${userName}">Name</span>
         <button type="submit" class="secondary">Log out</button>
     </form>
 </header>
