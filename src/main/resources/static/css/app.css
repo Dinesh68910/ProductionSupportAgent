@@ -201,6 +201,34 @@ h1.subject { margin-bottom: 20px; }
 .decision { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .decision .help { width: 100%; }
 
+/* Chat. The bar with the question stays at the bottom while the conversation moves. */
+.chat { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0; }
+.conversation { flex: 1; width: 100%; max-width: 900px; margin: 0 auto; padding: 16px 0 24px; }
+.exchange { scroll-margin-top: 16px; }
+.exchange p { margin: 0; overflow-wrap: anywhere; }
+.question { width: fit-content; max-width: 80%; padding: 10px 18px; color: #fff; background: var(--blue); border-radius: 18px 18px 4px 18px; }
+.exchange .question { margin: 14px 0 14px auto; }
+.answer { display: flex; align-items: flex-start; gap: 12px; }
+.answer img { flex: none; }
+.answer-body { display: grid; gap: 12px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 4px 18px 18px 18px; }
+.thinking { padding-left: 44px; color: var(--soft); }
+.found { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.found li { display: grid; gap: 6px; padding: 10px 14px; background: var(--row); border: 1px solid #475664; border-radius: 12px; }
+.found strong { margin-right: 6px; font-weight: 600; color: var(--blue-light); }
+.found p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.facts { display: grid; gap: 8px; margin: 0; }
+.facts div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.examples { max-width: 720px; margin: 8vh auto 0; text-align: center; }
+.examples > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.chat:has(.exchange) .examples, .chat:not(:has(.exchange)) .chips { display: none; }
+.ask-bar { position: sticky; bottom: 0; width: 100%; max-width: 900px; margin: 0 auto; padding: 10px 0 20px; background: var(--page); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.chips button { flex: none; padding: 4px 14px; font-size: 13px; }
+.typed { display: flex; gap: 10px; }
+.typed input { flex: 1; padding: 12px 20px; border-radius: 99px; }
+
 @media (max-width: 1320px) {
     .widgets { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
@@ -216,11 +244,17 @@ h1.subject { margin-bottom: 20px; }
     .side-panel .brand { margin-right: auto; padding: 0; }
     .account { order: 1; margin: 0; }
     .user-name { display: none; }
-    .menu { order: 2; flex: 1 1 100%; grid-template-columns: 1fr 1fr; }
-    .menu a { justify-content: center; }
+    .menu { order: 2; flex: 1 1 100%; grid-template-columns: repeat(3, auto); }
+    .menu a { justify-content: center; gap: 8px; padding: 10px 8px; }
     .search { order: 3; flex: 1 1 100%; flex-wrap: nowrap; }
     .search input { flex: 1; }
     .search button { flex: none; }
+    .chat { min-height: calc(100vh - 170px); padding-bottom: 0; }
+    .answer img { display: none; }
+    .answer-body { flex: 1; }
+    .facts div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .examples { margin-top: 0; }
+    .chips { flex-wrap: nowrap; padding-bottom: 8px; overflow-x: auto; }
     .figures { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
     .cards { grid-template-columns: minmax(0, 1fr); }
     .filter { justify-content: space-between; width: 100%; }

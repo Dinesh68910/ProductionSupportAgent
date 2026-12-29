@@ -30,6 +30,7 @@ email --> ticket and reply --> AI analysis --> search in solved tickets --> sugg
 | [Task 10](task-10-approval.md) | Approve and reject | Feedback, growing knowledge |
 | [Task 11](task-11-test-and-demo.md) | Measurement and demo | Evaluation from end to end |
 | [Task 12](task-12-design.md) | New design, side panel and dashboard | Watching an AI in use |
+| [Task 13](task-13-chat.md) | Chat window (step 13.1 of 5 is done) | Grounding; more from step 13.2 |
 
 Words you forgot: [ai-glossary.md](ai-glossary.md). Presenting it: [demo-script.md](../demo-script.md).
 

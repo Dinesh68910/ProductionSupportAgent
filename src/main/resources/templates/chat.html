@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chat - Support Agent</title>
+    <link rel="icon" th:href="@{/css/logo.svg}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/chat.js}"></script>
+</head>
+<body class="with-panel">
+<header th:replace="~{fragments :: sidePanel('chat')}"></header>
+<main class="content chat">
+    <div class="widget-top">
+        <h1>Chat</h1>
+        <form method="post" th:action="@{/chat/new}"><button type="submit" class="secondary">New chat</button></form>
+    </div>
+
+    <div class="conversation" role="log" aria-label="Conversation">
+        <!-- One question with its answer. The server also sends this part alone, for chat.js. -->
+        <!-- th:text shows everything as plain text, so HTML in a question or an email cannot run here. -->
+        <article class="exchange" th:fragment="exchange" th:each="exchange, place : ${exchanges}"
+                 th:id="${place.last} ? 'latest'" th:with="answer=${exchange.answer}">
+            <p class="question"><span class="hidden-label">You asked:</span> <span th:text="${exchange.question}">Question?</span></p>
+            <div class="answer">
+                <img th:src="@{/css/logo.svg}" alt="Answer:" width="32" height="32">
+                <div class="answer-body">
+                    <p th:text="${answer.text}">Answer.</p>
+                    <ul class="found" th:unless="${answer.tickets.isEmpty()}">
+                        <li th:each="ticket : ${answer.tickets}">
+                            <a class="card-title" th:href="@{/tickets/{id}(id=${ticket.id})}"><strong th:text="|TKT-${ticket.id}|">TKT-1001</strong>
+                                <span th:text="${ticket.subject.isBlank()} ? '(no subject)' : ${ticket.subject}">Subject</span></a>
+                            <p><span class="status" th:classappend="${ticket.status.name()}" th:text="${ticket.status.label}">New</span>
+                                <span th:if="${ticket.category != null}" th:text="${#strings.capitalize(#strings.toLowerCase(ticket.category))}">Outage</span>
+                                <span class="status" th:if="${ticket.urgency != null}" th:classappend="${ticket.urgency.name()}"
+                                      th:text="${#strings.capitalize(#strings.toLowerCase(ticket.urgency))}">High</span>
+                                <span class="status MANUAL_REVIEW" th:if="${ticket.manualReview}">Manual review</span>
+                                <span class="hint" th:text="${ticket.owner} ?: 'Nobody assigned'">Dinesh</span></p>
+                        </li>
+                    </ul>
+                    <dl class="facts" th:unless="${answer.facts.isEmpty()}">
+                        <div th:each="fact : ${answer.facts}"><dt th:text="${fact.name}">Open</dt><dd th:text="${fact.value}">7</dd></div>
+                    </dl>
+                    <p class="hint" th:text="|${answer.source.label} - ${#temporals.format(exchange.time, 'HH:mm')}|">From the database</p>
+                </div>
+            </div>
+        </article>
+
+        <!-- CSS shows this only while the conversation is empty. -->
+        <form class="examples ask" method="post" th:action="@{/chat}">
+            <h2>What do you want to know?</h2>
+            <p class="help">Choose a question, or type a ticket number below.</p>
+            <div><button type="submit" class="secondary" name="topic" th:each="topic : ${topics}"
+                         th:value="${topic.name()}" th:text="${topic.question}">Question?</button></div>
+        </form>
+    </div>
+
+    <div class="ask-bar">
+        <p class="message error" role="alert" id="problem" hidden>The question was not answered. Please try again.</p>
+        <!-- Two forms: in one, the Enter key would press the first example button instead of Send. -->
+        <form class="chips ask" method="post" th:action="@{/chat}" aria-label="Example questions">
+            <button type="submit" class="secondary" name="topic" th:each="topic : ${topics}"
+                    th:value="${topic.name()}" th:title="${topic.question}" th:text="${topic.shortName}">Short</button>
+        </form>
+        <form class="typed ask" method="post" th:action="@{/chat}">
+            <label class="hidden-label" for="question">Your question</label>
+            <input id="question" name="question" required autocomplete="off" th:maxlength="${maxLength}" placeholder="Type a ticket number, such as TKT-1001">
+            <button type="submit">Send</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>
